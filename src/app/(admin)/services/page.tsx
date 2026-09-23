@@ -1,0 +1,188 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+} from "@/components/ui/breadcrumb";
+import { Separator } from "@/components/ui/separator";
+import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
+import { Plus, Search } from "lucide-react";
+import { addToast } from "@heroui/toast";
+
+import { ServiceTableNew } from "./components/ServiceTableNew";
+import { AddServiceDialog } from "./components/AddServiceDialog";
+import { EditServiceDrawer } from "./components/EditServiceDrawer";
+import { useServiceCatalog } from "@/services/useServiceCatalog";
+import { serviceCategoryLabel } from "@/types/Service";
+import type { ServiceItem } from "@/types/Service";
+
+const ALL_TAB = "Tất cả";
+
+export default function ServicesPage() {
+  const { getServices, getCategories, createService, updateService, deleteService, toggleActive } =
+    useServiceCatalog();
+
+  const [services, setServices] = useState<ServiceItem[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [activeCategory, setActiveCategory] = useState(ALL_TAB);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const [addOpen, setAddOpen] = useState(false);
+  const [editService, setEditService] = useState<ServiceItem | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [svcs, cats] = await Promise.all([
+        // Management screen must include inactive rows so the toggle is reversible.
+        getServices({ active: false }),
+        getCategories(),
+      ]);
+      setServices(svcs);
+      setCategories(cats);
+    } catch {
+      setError("Không thể tải bảng giá dịch vụ. Vui lòng thử lại.");
+    } finally {
+      setLoading(false);
+    }
+  }, [getServices, getCategories]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const filtered = services.filter((s) => {
+    const matchCat = activeCategory === ALL_TAB || s.category === activeCategory;
+    const matchSearch =
+      !search ||
+      s.name.toLowerCase().includes(search.toLowerCase()) ||
+      (s.brand ?? "").toLowerCase().includes(search.toLowerCase());
+    return matchCat && matchSearch;
+  });
+
+  const handleAdd = async (data: Omit<ServiceItem, "id">) => {
+    await createService(data);
+    addToast({ title: "Đã thêm dịch vụ", color: "success" });
+    await load();
+  };
+
+  const handleEdit = (svc: ServiceItem) => {
+    setEditService(svc);
+    setEditOpen(true);
+  };
+
+  const handleSave = async (id: string, data: Partial<ServiceItem>) => {
+    await updateService(id, data);
+    addToast({ title: "Đã cập nhật dịch vụ", color: "success" });
+    await load();
+  };
+
+  const handleDelete = async (id: string) => {
+    await deleteService(id);
+    addToast({ title: "Đã xóa dịch vụ", color: "success" });
+    await load();
+  };
+
+  const handleToggleActive = async (svc: ServiceItem, active: boolean) => {
+    try {
+      await toggleActive(svc.id, active);
+      setServices((prev) =>
+        prev.map((s) => (s.id === svc.id ? { ...s, active } : s))
+      );
+    } catch {
+      addToast({ title: "Lỗi khi đổi trạng thái", color: "danger" });
+    }
+  };
+
+  const tabs = [ALL_TAB, ...categories];
+
+  return (
+    <SidebarInset className="relative w-full">
+      <header className="sticky top-0 z-10 flex shrink-0 items-center gap-2 border-b bg-background p-4">
+        <SidebarTrigger className="-ml-1" />
+        <Separator orientation="vertical" className="mr-2 h-4" />
+        <Breadcrumb>
+          <BreadcrumbList>
+            <BreadcrumbItem className="hidden md:block">
+              <BreadcrumbLink href="/services">Bảng Giá Dịch Vụ</BreadcrumbLink>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+      </header>
+
+      <div className="p-6 space-y-4">
+        {/* Page header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold">Bảng Giá Dịch Vụ</h1>
+            <p className="text-muted-foreground text-sm">{services.length} dịch vụ</p>
+          </div>
+          <Button onClick={() => setAddOpen(true)}>
+            <Plus className="h-4 w-4 mr-1" />
+            Thêm dịch vụ
+          </Button>
+        </div>
+
+        {/* Search + Category tabs */}
+        <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+          <div className="relative w-full sm:w-64">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              className="pl-9"
+              placeholder="Tìm dịch vụ..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <Tabs value={activeCategory} onValueChange={setActiveCategory}>
+            <TabsList className="flex-wrap h-auto">
+              {tabs.map((tab) => (
+                <TabsTrigger key={tab} value={tab} className="text-xs">
+                  {tab === ALL_TAB ? ALL_TAB : serviceCategoryLabel(tab)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        </div>
+
+        {error ? (
+          <div className="flex flex-col items-center gap-3 py-16 text-sm text-muted-foreground">
+            <p>{error}</p>
+            <Button variant="outline" onClick={load}>Thử lại</Button>
+          </div>
+        ) : (
+          <ServiceTableNew
+            services={filtered}
+            loading={loading}
+            onEdit={handleEdit}
+            onToggleActive={handleToggleActive}
+          />
+        )}
+      </div>
+
+      {/* Dialogs */}
+      <AddServiceDialog
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        onSave={handleAdd}
+      />
+      <EditServiceDrawer
+        open={editOpen}
+        service={editService}
+        onOpenChange={setEditOpen}
+        onSave={handleSave}
+        onDelete={handleDelete}
+      />
+    </SidebarInset>
+  );
+}

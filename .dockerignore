@@ -1,0 +1,17 @@
+node_modules
+.next
+out
+playwright-report
+test-results
+.git
+.gitignore
+*.log
+.env*.local
+
+.env
+.env.*
+.claude
+.idea
+.vscode
+coverage
+*.tsbuildinfo
