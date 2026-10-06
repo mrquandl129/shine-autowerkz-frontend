@@ -233,10 +233,10 @@ export default function DuplicateVehiclesPage() {
                           {log.primaryVehicleLicensePlate}
                         </TableCell>
                         <TableCell>{log.duplicateCustomerName || "—"}</TableCell>
-                        <TableCell>{log.duplicateVehicleLicensePlates}</TableCell>
-                        <TableCell>{log.ordersMigrated}</TableCell>
-                        <TableCell>—</TableCell>
-                        <TableCell>{log.orderDetailsMigrated}</TableCell>
+                        <TableCell>{log.duplicateLicensePlate}</TableCell>
+                        <TableCell>{log.invoicesMigrated}</TableCell>
+                        <TableCell>{log.appointmentsMigrated}</TableCell>
+                        <TableCell>{log.historyRecordsMigrated}</TableCell>
                         <TableCell>
                           <Badge variant={log.status === "SUCCESS" ? "default" : "destructive"}>
                             {log.status === "SUCCESS" ? "Thành công" : "Đã hoàn tác"}

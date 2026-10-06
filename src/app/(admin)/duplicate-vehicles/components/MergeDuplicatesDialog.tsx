@@ -182,7 +182,9 @@ export default function MergeDuplicatesDialog({
                   ? `${stats.customer.name} (${stats.customer.phone})`
                   : "Chưa có khách hàng"}
               </div>
-              <div>Số đơn hàng: {stats.orderCount}</div>
+              <div>Số hóa đơn: {stats.invoiceCount}</div>
+              <div>Lịch sử dịch vụ: {stats.serviceHistoryCount}</div>
+              <div>Lịch hẹn: {stats.appointmentCount}</div>
               <div>Tổng chi tiêu: {formatVND(stats.totalSpending)}</div>
               <div>Lần dùng dịch vụ cuối: {stats.lastVisitDate || "—"}</div>
             </>
@@ -299,8 +301,8 @@ export default function MergeDuplicatesDialog({
                 </div>
 
                 <div className="rounded-lg bg-muted/50 p-3 text-sm">
-                  {preview.totalOrders} đơn hàng với tổng chi tiêu {formatVND(preview.totalSpending)}
-                  sẽ được chuyển sang xe chính.
+                  {preview.totalInvoices} hóa đơn + {preview.totalHistoryRecords} bản ghi
+                  lịch sử dịch vụ sẽ được chuyển sang xe chính.
                 </div>
 
                 <div className="rounded-lg border border-yellow-300 bg-yellow-50 p-3 text-sm text-yellow-800 flex gap-2 dark:border-yellow-900 dark:bg-yellow-950 dark:text-yellow-200">
@@ -325,9 +327,10 @@ export default function MergeDuplicatesDialog({
                 Gộp xe thành công
               </div>
               <ul className="space-y-1 text-sm">
-                <li>{mergeResult.ordersMigrated} đơn hàng đã được chuyển</li>
-                <li>{mergeResult.orderDetailsMigrated} chi tiết đơn hàng đã được chuyển</li>
-                <li>{mergeResult.archivedCustomerIds.length} khách hàng trùng đã được lưu trữ</li>
+                <li>{mergeResult.invoicesMigrated} hóa đơn đã được chuyển</li>
+                <li>{mergeResult.appointmentsMigrated} lịch hẹn đã được chuyển</li>
+                <li>{mergeResult.historyRecordsMigrated} bản ghi lịch sử dịch vụ đã được chuyển</li>
+                <li>{mergeResult.notesMigrated} ghi chú đã được chuyển</li>
               </ul>
             </div>
           </div>

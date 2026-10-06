@@ -21,7 +21,6 @@ export function useEmployeeManager() {
           customError.name = 'BadRequest';
           throw customError;
         }
-        throw error;
     } finally {
       setIsLoading(false);
     }
@@ -31,7 +30,7 @@ export function useEmployeeManager() {
     setIsLoading(true);
     try {
       const response = await callApi("get", `employee/${id}`);
-      return response;
+      return response?.data;
     } catch (error : any) {
         console.error("Lỗi khi lấy thông tin nhân viên:", error);
 
@@ -41,7 +40,6 @@ export function useEmployeeManager() {
           customError.name = 'BadRequest';
           throw customError;
         }
-        throw error;
     } finally {
       setIsLoading(false);
     }

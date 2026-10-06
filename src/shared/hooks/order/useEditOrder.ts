@@ -15,10 +15,7 @@ import type {
 } from "@/types/OrderResponse";
 import type { Product } from "@/types/Product";
 import { useCreateInvoice } from "./useCreateOrder";
-import {
-  formatToLocalDateTime,
-  toLocalTimeApiValue,
-} from "@/shared/utils/formatDate";
+import { formatToLocalDateTime } from "@/shared/utils/formatDate";
 
 export function useEditInvoice(id: string | undefined) {
   const router = useRouter();
@@ -38,6 +35,8 @@ export function useEditInvoice(id: string | undefined) {
     handleAddProduct: handleAddProductAt,
     handleRemoveProduct: handleRemoveProductAt,
     handleProductQuantityChange: handleProductQuantityChangeAt,
+    addVehicle,
+    removeVehicleAt,
     currentTotalPrice,
     isNavigating,
     buildEmptyDetail,
@@ -84,7 +83,6 @@ export function useEditInvoice(id: string | undefined) {
     setIsLoading(true);
     try {
       const orderData = await getOrderById(id);
-      if (!orderData) throw new Error("Order not found");
       if (!orderData.customer?.id) {
         handleCustomerChange(null);
       } else {
@@ -127,20 +125,20 @@ export function useEditInvoice(id: string | undefined) {
       code: raw?.code ?? "",
 
       date: formatToLocalDateTime(raw?.date ?? ""),
-      checkIn: toLocalTimeApiValue(raw?.checkIn) ?? "",
-      checkOut: toLocalTimeApiValue(raw?.checkOut) ?? "",
+      checkIn: raw?.checkIn ?? "",
+      checkOut: raw?.checkOut ?? "",
 
       // Nếu là enum, thay string bằng enum thật:
       // paymentType: (raw?.paymentType ?? PaymentType.CASH) as PaymentType,
       // paymentStatus: (raw?.paymentStatus ?? PaymentStatus.PENDING) as PaymentStatus,
-      paymentType: raw?.paymentType ?? "",
-      paymentStatus: raw?.paymentStatus ?? "",
+      paymentType: (raw?.paymentType ?? "") as any, // <-- tạm thời nếu chưa có enum
+      paymentStatus: (raw?.paymentStatus ?? "") as any, // <-- tạm thời nếu chưa có enum
 
       // số
       totalPrice: Number.isFinite(totalPrice) ? totalPrice : 0,
-      vat: Number(raw?.vat ?? 0),
-      tip: Number(raw?.tip ?? 0),
-      discount: Number(raw?.discount ?? 0),
+      vat: typeof raw?.vat === "number" ? raw!.vat : 0,
+      tip: typeof raw?.tip === "number" ? raw!.tip : 0,
+      discount: typeof raw?.discount === "number" ? raw.discount : 0, // <-- added discount
 
       // mảng
       orderDetails: safeDetails,
@@ -230,6 +228,7 @@ export function useEditInvoice(id: string | undefined) {
     currentTotalPrice,
     setFormData,
     handleCustomerChange,
+    // Single-vehicle wrappers (backward compat)
     handleVehicleChange,
     handleServiceChange,
     handleInfoOrderDetailChange,
@@ -238,6 +237,17 @@ export function useEditInvoice(id: string | undefined) {
     handleAddProduct,
     handleRemoveProduct,
     handleProductQuantityChange,
+    // Multi-vehicle raw handlers
+    addVehicle,
+    removeVehicleAt,
+    handleVehicleChangeAt,
+    handleServiceChangeAt,
+    addServiceAt,
+    removeServiceAtDetail: removeServiceAtInternal,
+    handleInfoOrderDetailChangeAt,
+    handleAddProductAt,
+    handleRemoveProductAt,
+    handleProductQuantityChangeAt,
     buildEmptyDetail,
     handleUpdateSubmit,
     handleCancel,

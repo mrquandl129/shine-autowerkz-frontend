@@ -88,7 +88,7 @@ export default function VehicleSearch({
       {showNoResults && (
         <div className="space-y-3 p-4 rounded-xl border border-dashed border-muted-foreground/30 bg-muted/30">
           <p className="text-sm text-muted-foreground text-center">
-            Không tìm thấy xe <span className="font-semibold text-foreground">&quot;{trimmedQuery}&quot;</span>
+            Không tìm thấy xe <span className="font-semibold text-foreground">"{trimmedQuery}"</span>
           </p>
           <button
             onClick={() => onOpenNewVehicleModal?.()}

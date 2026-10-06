@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import api from "@/config/axiosInstance";
 import { addToast } from "@heroui/react";

@@ -122,7 +122,7 @@ export function useVehicleService() {
           "get",
           `admin/duplicate-vehicles/preview?${params.toString()}`
         );
-        return response?.data ?? { vehicles: [], totalOrders: 0, totalSpending: 0 };
+        return response?.data ?? { vehicles: [], totalInvoices: 0, totalHistoryRecords: 0 };
       } catch (error) {
         console.error("Lỗi khi tải bản xem trước gộp xe:", error);
         throw error;

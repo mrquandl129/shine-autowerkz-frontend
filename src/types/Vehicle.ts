@@ -34,15 +34,17 @@ export interface VehiclePreviewStats {
   vehicleId: string;
   licensePlate: string;
   customer: { id: string; name: string; phone: string } | null;
-  orderCount: number;
+  invoiceCount: number;
+  serviceHistoryCount: number;
   totalSpending: number;
   lastVisitDate: string | null;
+  appointmentCount: number;
 }
 
 export interface MergePreviewResult {
   vehicles: VehiclePreviewStats[];
-  totalOrders: number;
-  totalSpending: number;
+  totalInvoices: number;
+  totalHistoryRecords: number;
 }
 
 export interface MergeVehicleRequest {
@@ -52,12 +54,11 @@ export interface MergeVehicleRequest {
 }
 
 export interface MergeVehicleResult {
+  invoicesMigrated: number;
+  appointmentsMigrated: number;
+  historyRecordsMigrated: number;
+  notesMigrated: number;
   logId: number;
-  primaryVehicleId: string;
-  archivedVehicleIds: string[];
-  archivedCustomerIds: string[];
-  ordersMigrated: number;
-  orderDetailsMigrated: number;
   primaryVehicle: VehicleDTO;
   primaryCustomer: CustomerDTO | null;
 }
@@ -69,10 +70,10 @@ export interface MergeLog {
   primaryCustomerName: string | null;
   primaryVehicleLicensePlate: string;
   duplicateCustomerName: string | null;
-  duplicateVehicleLicensePlates: string;
-  ordersMigrated: number;
-  orderDetailsMigrated: number;
-  customersArchived: number;
+  duplicateLicensePlate: string;
+  invoicesMigrated: number;
+  appointmentsMigrated: number;
+  historyRecordsMigrated: number;
   status: "SUCCESS" | "ROLLED_BACK";
 }
 

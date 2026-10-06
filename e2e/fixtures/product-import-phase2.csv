@@ -1,3 +1,0 @@
-Mã sản phẩm,Tên sản phẩm (*),Danh mục (*),Thương hiệu,Mô tả,Đơn vị (*),Giá nhập (*),Giá bán (*),Giá bán tối thiểu,Barcode,Tồn kho hiện tại,Tồn kho tối thiểu,Vị trí/Kệ,Nhà cung cấp,Trạng thái (Active/Inactive)
-UATIMP001,UAT imported product,UAT Import Category,UAT,Phase2 fixture,pcs,10000,15000,12000,UATBARCODEP2,10,2,UAT-A1,UAT Import Supplier,Active
-UATBAD001,,UAT Import Category,UAT,Invalid phase2 fixture,pcs,10000,-1,0,UATBARCODEBADP2,0,0,UAT-A2,UAT Import Supplier,Active

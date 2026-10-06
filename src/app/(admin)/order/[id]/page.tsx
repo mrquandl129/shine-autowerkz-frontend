@@ -5,7 +5,6 @@ import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { useOrderManager } from "@/services/useOrderManager";
 import LoadingPage from "../../../loading";
 import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
 import { OrderResponseDTO } from "@/types/OrderResponse";
 import InvoiceSummary from "@/shared/components/order/viewOrder/InvoiceSummary";
 import OrderDetailDisplay from "@/shared/components/order/viewOrder/OrderDetailDisplay";
@@ -61,14 +60,14 @@ export default function InvoiceClientPage() {
             Không tìm thấy hóa đơn
           </h1>
           <p className="text-gray-700">
-            Hóa đơn với ID &quot;{id}&quot; không tồn tại hoặc có lỗi xảy ra.
+            Hóa đơn với ID "{id}" không tồn tại hoặc có lỗi xảy ra.
           </p>
-          <Link
+          <a
             href="/order/create"
             className="mt-4 inline-block text-blue-600 hover:underline"
           >
             Quay lại trang tạo hóa đơn
-          </Link>
+          </a>
         </div>
       </div>
     );

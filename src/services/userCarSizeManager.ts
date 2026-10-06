@@ -1,59 +1,61 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import api from "@/config/axiosInstance";
-import { CarSize } from "@/types/CarSize";
+import { CarSize, CreateCarSizeRequest } from "@/types/CarSize";
+import useApiService from "@/config/useApi";
 
 export function useCarSizeManager() {
   const [carSizes, setCarSizes] = useState<CarSize[]>([]);
-  const [loading, setLoading] = useState(false);
 
+  const { callApi, loading, setIsLoading } = useApiService();
   const getAllCarSizes = useCallback(async () => {
-    setLoading(true);
+    setIsLoading(true);
     try {
-      // Alpha Wash returns the list directly. Shared axios also adds the
-      // configured base URL and current JWT header.
-      const response = await api.get("vehicles/size");
-      const data = Array.isArray(response.data) ? response.data : [];
-      setCarSizes(data);
-      return data;
+      const res = await callApi("get", `vehicles/size`);
+      setCarSizes(res.data);
+      return res.data;
     } catch (error) {
       console.error(error);
       return [];
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   }, []);
 
-  const addCarSize = async (newData: Omit<CarSize, "id" | "brandCode" | "brandName" | "modelName">) => {
-    throw new Error("Alpha Wash does not expose a client-compatible create size flow");
+  const createCarSize = async (created: Omit<CreateCarSizeRequest, "brandCode" | "brandName" | "modelName" | "size" | "note">) => {
+    setIsLoading(true);
+    try {
+      const res = await callApi("post", `vehicles/size/create`, created);
+      setCarSizes(prev => [...prev, res]);
+      return res;
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const updateCarSize = async ( updated: Omit<CarSize, "id" | "brandCode" | "brandName" | "modelName">) => {
-    setLoading(true);
+    setIsLoading(true);
   try {
-    const response = await api.post("vehicles/size/update", updated);
-    const updatedData: CarSize = response.data;
+    const res = await callApi("post", `vehicles/size/update`, updated);
 
     setCarSizes(prev =>
-      prev.map(c => (c.id === updatedData.id ? { ...c, ...updatedData } : c))
+      prev.map(c => (c.id === res.id ? { ...c, ...res } : c))
     );
-
-    return updatedData;
+    return res;
   } finally {
-    setLoading(false);
+    setIsLoading(false);
   }
   };
 
-  const deleteCarSize = async (_id: number) => {
-    throw new Error("Alpha Wash does not expose a delete size endpoint");
+  const deleteCarSize = async (id: number) => {
+    setCarSizes(prev => prev.filter(c => c.id !== id));
   };
 
   return {
     carSizes,
     loading,
     getAllCarSizes,
-    addCarSize,
+    createCarSize,
     updateCarSize,
     deleteCarSize,
   };

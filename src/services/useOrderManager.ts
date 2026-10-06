@@ -14,31 +14,31 @@ export function useOrderManager() {
   const getAllOrders = useCallback(async () => {
     setIsLoading(true);
     try {
-      // The list endpoint is paginated and wrapped in ApiResponse. The orders
-      // page still performs local filtering/pagination, so collect all server
-      // pages before returning the array it expects.
-      const firstResponse = await callApi("get", "orders/?page=0&size=100");
-      const firstPage = firstResponse?.data;
-      if (Array.isArray(firstPage)) return firstPage;
-
-      const content = firstPage?.content ?? [];
-      const totalPages = firstPage?.totalPages ?? 1;
-      if (totalPages <= 1) return content;
-
-      const remainingPages = await Promise.all(
-        Array.from({ length: totalPages - 1 }, (_, index) =>
-          callApi("get", `orders/?page=${index + 1}&size=100`).then(
-            (response) => response?.data?.content ?? []
-          )
-        )
-      );
-      return content.concat(...remainingPages);
+      const response = await callApi("get", "orders/");
+      return response?.data;
     } catch (error: any) {
       throw error;
     } finally {
       setIsLoading(false);
     }
   }, [callApi, setIsLoading]);
+
+  const getPagedOrders = useCallback(
+    async (page: number, size: number) => {
+      setIsLoading(true);
+      try {
+        const response = await callApi("get", "orders/", {
+          params: { page, size },
+        });
+        return response?.data;
+      } catch (error: any) {
+        throw error;
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [callApi, setIsLoading]
+  );
 
   const getOrderById = useCallback(
     async (id: string) => {
@@ -103,7 +103,7 @@ export function useOrderManager() {
       try {
         const requestBody = mapFullOrderToUpdateRequest(id, order);
         const response = await callApi("patch", "orders/update", requestBody);
-        return response;
+        return response?.data;
       } catch (error) {
         console.error("Lỗi cập nhật đơn hàng:", error);
         throw error;
@@ -122,7 +122,7 @@ export function useOrderManager() {
           orderIds,
           paymentStatus,
         });
-        return response ?? 0;
+        return response?.data ?? 0;
       } catch (error) {
         console.error("Lỗi cập nhật thanh toán hàng loạt:", error);
         throw error;
@@ -139,7 +139,7 @@ export function useOrderManager() {
       setIsLoading(true);
       try {
         const response = await callApi("patch", `orders/cancel/${id}`);
-        return response;
+        return response?.data;
       } catch (error) {
         console.error("Lỗi huỷ đơn hàng:", error);
         throw error;
@@ -152,6 +152,7 @@ export function useOrderManager() {
 
   return {
     getAllOrders,
+    getPagedOrders,
     getOrderById,
     getOrderByCode,
     createOrder,

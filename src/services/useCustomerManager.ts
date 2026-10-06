@@ -2,42 +2,7 @@
 
 import { useCallback } from "react";
 import useApiService from "@/config/useApi";
-import { CustomerDTO, VehicleDTO } from "@/types/OrderResponse";
-
-interface CustomerVehicleSearchItem {
-  id: string;
-  name: string;
-  phone: string;
-  vehicles?: Array<{
-    id: string;
-    customerId?: string;
-    brandCode: string;
-    brandName: string;
-    modelCode: string;
-    modelName: string;
-    licensePlate: string;
-    size: string;
-    imageUrl?: string;
-  }>;
-}
-
-function mapSearchCustomer(item: CustomerVehicleSearchItem): CustomerDTO {
-  const vehicles: VehicleDTO[] = (item.vehicles ?? []).map((vehicle) => ({
-    id: vehicle.id,
-    licensePlate: vehicle.licensePlate,
-    brandId: 0,
-    brandCode: vehicle.brandCode,
-    brandName: vehicle.brandName,
-    modelId: 0,
-    modelCode: vehicle.modelCode,
-    modelName: vehicle.modelName,
-    size: vehicle.size,
-    imageUrl: vehicle.imageUrl ?? "",
-    customerId: vehicle.customerId ?? item.id,
-  }));
-
-  return { id: item.id, name: item.name, phone: item.phone, vehicles };
-}
+import { CustomerDTO } from "@/types/OrderResponse";
 
 export function useCustomerManager() {
   const { callApi, loading, setIsLoading } = useApiService();
@@ -53,8 +18,8 @@ export function useCustomerManager() {
           `customer/by-phone-or-plate?phone=${encodeURIComponent(phone)}`
         );
 
-        const customers = response?.data as CustomerVehicleSearchItem[] | undefined;
-        return Array.isArray(customers) ? customers.map(mapSearchCustomer) : [];
+        const customer = response?.data;
+        return customer ? [customer] : [];
       } catch (error: any) {
         console.error("Lỗi khi tìm khách hàng theo SĐT:", error);
         

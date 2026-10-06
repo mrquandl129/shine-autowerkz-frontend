@@ -16,10 +16,6 @@ import type {
 } from "@/types/OrderResponse";
 import type { Product } from "@/types/Product";
 import { calculateTotal } from "@/shared/utils/order/calculatePrice";
-import {
-  formatLocalDateTimeForApi,
-  getCurrentTime,
-} from "@/shared/utils/formatDate";
 
 // ============================================================================
 // TYPE DEFINITIONS
@@ -61,7 +57,7 @@ const buildEmptyDetail = (patch?: Partial<OrderDetailDTO>): OrderDetailDTO => ({
     imageUrl: "",
   },
   employees: [],
-  status: "PENDING",
+  status: "DONE",
   code: "",
   note: null,
   ...patch,
@@ -77,12 +73,12 @@ export function useCreateInvoice() {
   // =========================================================================
 
   const [formData, setFormData] = useState<Partial<MultiVehicleOrder>>({
-    date: formatLocalDateTimeForApi().split("T")[0],
-    checkIn: getCurrentTime(),
+    date: new Date().toISOString().split("T")[0],
+    checkIn: new Date().toISOString().split("T")[1].substring(0, 5),
     checkOut: "",
     tip: 0,
     paymentType: "Transfer",
-    paymentStatus: "PENDING",
+    paymentStatus: "DONE",
     vat: 0,
     discount: 0,
     deleteFlag: false,
@@ -357,11 +353,11 @@ export function useCreateInvoice() {
       totalPrice: currentTotalPrice,
       date: formData.date
         ? `${formData.date}T00:00:00`
-        : formatLocalDateTimeForApi(),
+        : new Date().toISOString(),
       checkIn: formData.checkIn as string,
       checkOut: formData.checkOut as string,
       paymentType: formData.paymentType ?? "Transfer",
-      paymentStatus: formData.paymentStatus ?? "PENDING",
+      paymentStatus: formData.paymentStatus ?? "DONE",
       vat: formData.vat ?? 0,
       discount: formData.discount ?? 0,
       note: formData.note ?? null,

@@ -108,7 +108,7 @@ export function useDashboard() {
         compareStartDate: range.compareStartDate,
         compareEndDate: range.compareEndDate,
       });
-      setData(normalize(response.data?.data ?? response.data));
+      setData(normalize(response.data));
     } catch (err: any) {
       setError(err?.message || "Failed to load dashboard");
     } finally {

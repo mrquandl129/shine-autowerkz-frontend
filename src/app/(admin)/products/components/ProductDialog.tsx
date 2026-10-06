@@ -133,7 +133,7 @@ export function ProductDialog({ open, onOpenChange, editing, categories, onSubmi
           </div>
 
           <div>
-            <label className="text-sm font-medium">Giá bán *</label>
+            <label className="text-sm font-medium">Giá bán</label>
             <Input type="number" value={sellingPrice} onChange={(e) => setSellingPrice(e.target.value)} placeholder="0" />
           </div>
 
@@ -180,9 +180,7 @@ export function ProductDialog({ open, onOpenChange, editing, categories, onSubmi
 
         <div className="flex justify-end gap-2 mt-4">
           <Button variant="outline" onClick={() => onOpenChange(false)}>Hủy</Button>
-          <Button onClick={handleSubmit} disabled={!productName.trim() || !sellingPrice.trim()}>
-            {editing ? "Cập nhật" : "Thêm mới"}
-          </Button>
+          <Button onClick={handleSubmit}>{editing ? "Cập nhật" : "Thêm mới"}</Button>
         </div>
       </DialogContent>
     </Dialog>

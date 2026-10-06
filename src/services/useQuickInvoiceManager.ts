@@ -27,7 +27,7 @@ export function useQuickInvoiceManager() {
       const response = await api.get(`quick-invoice/recent-vehicles`, {
         params: { limit },
       });
-      return response.data?.data ?? response.data ?? [];
+      return response.data?.data ?? [];
     } catch (error) {
       console.error("Error loading recent vehicles:", error);
       return [];
