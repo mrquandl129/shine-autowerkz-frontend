@@ -15,6 +15,7 @@ export interface ServiceItem {
   category: string
   brand?: string
   type?: string
+  typeDetail?: string
   warranty?: string
   priceS?: number
   priceM?: number

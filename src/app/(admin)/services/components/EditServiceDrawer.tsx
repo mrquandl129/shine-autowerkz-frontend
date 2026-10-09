@@ -20,8 +20,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { SERVICE_CATEGORY_OPTIONS } from "@/types/Service";
 import type { ServiceItem } from "@/types/Service";
+import { useServiceCategory } from "@/services/useServiceCategory";
+
+const FALLBACK_CATEGORIES: { value: string; label: string }[] = [
+  { value: "WASHING", label: "Rửa xe" },
+  { value: "INTERIOR", label: "Nội thất" },
+  { value: "POLISHING", label: "Đánh bóng" },
+  { value: "GLASS", label: "Kính & Ceramic" },
+  { value: "PPF", label: "PPF" },
+  { value: "COMBO", label: "Combo" },
+];
 
 interface Props {
   open: boolean;
@@ -61,10 +70,25 @@ export function EditServiceDrawer({ open, service, onOpenChange, onSave, onDelet
   const [form, setForm] = useState<Partial<ServiceItem>>({});
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [categories, setCategories] = useState(FALLBACK_CATEGORIES);
+  const { getAll } = useServiceCategory();
 
   useEffect(() => {
     if (service) setForm({ ...service });
   }, [service]);
+
+  useEffect(() => {
+    if (!open) return;
+    getAll(true)
+      .then((data) => {
+        if (data.length > 0) {
+          setCategories(data.map((c) => ({ value: c.code, label: c.name })));
+        }
+      })
+      .catch(() => {
+        // API fail → giữ nguyên fallback
+      });
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = <K extends keyof ServiceItem>(key: K, value: ServiceItem[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -96,12 +120,12 @@ export function EditServiceDrawer({ open, service, onOpenChange, onSave, onDelet
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full sm:w-[480px] sm:max-w-[480px] overflow-y-auto">
+      <SheetContent className="w-[480px] sm:max-w-[480px] overflow-y-auto">
         <SheetHeader>
           <SheetTitle>Chỉnh sửa dịch vụ</SheetTitle>
         </SheetHeader>
 
-        <div className="grid grid-cols-2 gap-4 px-4 py-4">
+        <div className="grid grid-cols-2 gap-4 py-4">
           {/* Tên */}
           <div className="col-span-2 space-y-1">
             <Label>Tên dịch vụ *</Label>
@@ -119,9 +143,9 @@ export function EditServiceDrawer({ open, service, onOpenChange, onSave, onDelet
                 <SelectValue placeholder="Chọn danh mục" />
               </SelectTrigger>
               <SelectContent>
-                {SERVICE_CATEGORY_OPTIONS.map((category) => (
-                  <SelectItem key={category.value} value={category.value}>
-                    {category.label}
+                {categories.map((c) => (
+                  <SelectItem key={c.value} value={c.value}>
+                    {c.label}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -141,8 +165,8 @@ export function EditServiceDrawer({ open, service, onOpenChange, onSave, onDelet
           <div className="space-y-1">
             <Label>Loại</Label>
             <Input
-              value={form.type ?? ""}
-              onChange={(e) => set("type", e.target.value)}
+              value={form.typeDetail ?? ""}
+              onChange={(e) => set("typeDetail", e.target.value)}
             />
           </div>
 

@@ -4,22 +4,20 @@ import { useCallback } from "react";
 import useApiService from "@/config/useApi";
 import type { ServiceItem } from "@/types/Service";
 
-type ServiceApiItem = Omit<ServiceItem, "type"> & { typeDetail?: string | null };
-
-function fromApi(item: ServiceApiItem): ServiceItem {
-  return { ...item, type: item.typeDetail ?? undefined };
+function fromApi(item: ServiceItem): ServiceItem {
+  return { ...item, type: item.typeDetail ?? item.type };
 }
 
 function toApiPayload(data: Partial<ServiceItem>) {
-  const { type, ...rest } = data;
-  return { ...rest, typeDetail: type };
+  const { type, typeDetail, ...rest } = data;
+  return { ...rest, typeDetail: typeDetail ?? type };
 }
 
 export function useServiceCatalog() {
   const { callApi, loading } = useApiService();
 
   const getServices = useCallback(
-    async (params?: { category?: string; active?: boolean }) => {
+    async (params?: { category?: string; active?: boolean }): Promise<ServiceItem[]> => {
       let url = "services";
       const qs: string[] = [];
       if (params?.category) qs.push(`category=${encodeURIComponent(params.category)}`);
@@ -31,12 +29,12 @@ export function useServiceCatalog() {
     [callApi]
   );
 
-  const getCategories = useCallback(async () => {
+  const getCategories = useCallback(async (): Promise<string[]> => {
     const response = await callApi("get", "services/categories");
     return Array.isArray(response?.data) ? response.data : [];
   }, [callApi]);
 
-  const getBonusServices = useCallback(async () => {
+  const getBonusServices = useCallback(async (): Promise<ServiceItem[]> => {
     const response = await callApi("get", "services/bonus");
     return Array.isArray(response?.data) ? response.data.map(fromApi) : [];
   }, [callApi]);
@@ -44,7 +42,7 @@ export function useServiceCatalog() {
   const createService = useCallback(
     async (data: Omit<ServiceItem, "id">) => {
       const response = await callApi("post", "services", toApiPayload(data));
-      return fromApi(response?.data as ServiceApiItem);
+      return fromApi(response?.data as ServiceItem);
     },
     [callApi]
   );
@@ -52,7 +50,7 @@ export function useServiceCatalog() {
   const updateService = useCallback(
     async (id: string, data: Partial<ServiceItem>) => {
       const response = await callApi("put", `services/${id}`, toApiPayload(data));
-      return fromApi(response?.data as ServiceApiItem);
+      return fromApi(response?.data as ServiceItem);
     },
     [callApi]
   );
@@ -67,7 +65,7 @@ export function useServiceCatalog() {
   const toggleActive = useCallback(
     async (id: string, active: boolean) => {
       const response = await callApi("put", `services/${id}`, { active });
-      return fromApi(response?.data as ServiceApiItem);
+      return fromApi(response?.data as ServiceItem);
     },
     [callApi]
   );

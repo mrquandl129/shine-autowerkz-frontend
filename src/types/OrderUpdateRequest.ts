@@ -8,7 +8,7 @@ export interface OrderUpdateRequest {
   vehicleNote: string;
   date: string;
   checkInTime: string;
-  checkOutTime: string;
+  checkOutTime: string | null;
   paymentType: string;
   paymentStatus: string;
   tip: number;
@@ -20,7 +20,12 @@ export interface OrderUpdateRequest {
 }
 
 export interface OrderDetail {
-  orderDetailCode: string;
+  orderDetailCode: string;  // rỗng = detail mới cần tạo
+  licensePlate: string;     // vehicle riêng cho detail này
+  brandCode: string;
+  modelCode: string;
+  imageUrl: string;
+  vehicleNote: string;
   employeeIds: number[];
   services: ServiceUpdate[];
   products?: ProductOrderItem[];
@@ -39,7 +44,8 @@ export interface ProductOrderItem {
   note?: string;
 }
 export interface ServiceUpdate {
-  serviceCatalogCode: string;
+  serviceCatalogCode?: string | null;  // null cho new-system service (không có catalog entry)
+  serviceItemId?: string;              // ID từ GET /services — bắt buộc khi serviceCatalogCode null
   adjustedPrice: number;
   adjustedPriceFlag: boolean;
   adjustedPriceReason: string;

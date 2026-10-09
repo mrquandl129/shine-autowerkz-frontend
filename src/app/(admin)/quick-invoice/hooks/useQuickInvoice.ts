@@ -3,13 +3,17 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { useQuickInvoiceManager } from "@/services/useQuickInvoiceManager";
 import { useCustomerManager } from "@/services/useCustomerManager";
+import { useServiceCatalog } from "@/services/useServiceCatalog";
 import useApiService from "@/config/useApi";
 import {
   QuickServiceGroup,
   RecentVehicle,
   QuickServiceItem,
+  QuickService,
+  QuickCatalog,
 } from "@/types/QuickInvoice";
 import { CustomerDTO, VehicleDTO } from "@/types/OrderResponse";
+import { ServiceItem } from "@/types/Service";
 import { OrderCreateRequest } from "@/types/OrderCreateRequest";
 import { formatLocalDateTimeForApi } from "@/shared/utils/formatDate";
 
@@ -34,6 +38,72 @@ const FAVORITES_KEY = "quick-invoice-favorites";
 const RECENT_SERVICES_KEY = "quick-invoice-recent-services";
 const ANALYTICS_KEY = "quick-invoice-analytics";
 const MAX_RECENT_SERVICES = 10;
+
+// Map category code (enum name) → tên tiếng Việt
+const CATEGORY_NAMES: Record<string, string> = {
+  WASHING:   "Rửa xe",
+  INTERIOR:  "Nội thất",
+  POLISHING: "Đánh bóng / Phủ bóng",
+  GLASS:     "Kính xe",
+  PPF:       "PPF",
+  COMBO:     "Combo",
+  OTHER:     "Khác",
+};
+
+// Mapping size key → display size
+const SIZE_PRICE_FIELDS: Array<{ key: keyof ServiceItem; size: string }> = [
+  { key: "priceS",         size: "S"             },
+  { key: "priceM",         size: "M"             },
+  { key: "priceL",         size: "L"             },
+  { key: "priceSEDAN",     size: "SEDAN"         },
+  { key: "priceSUV",       size: "SUV"           },
+  { key: "priceOverSize",  size: "XL"            },
+];
+
+/** Chuyển ServiceItem[] (new-system) thành QuickServiceGroup[] */
+function adaptServicesToGroups(items: ServiceItem[]): QuickServiceGroup[] {
+  // Group by category
+  const categoryMap = new Map<string, ServiceItem[]>();
+  for (const item of items) {
+    const cat = item.category || "OTHER";
+    if (!categoryMap.has(cat)) categoryMap.set(cat, []);
+    categoryMap.get(cat)!.push(item);
+  }
+
+  const groups: QuickServiceGroup[] = [];
+  for (const [cat, catItems] of categoryMap) {
+    const services: QuickService[] = catItems
+      .map((item): QuickService => {
+        const catalogs: QuickCatalog[] = SIZE_PRICE_FIELDS
+          .filter((sp) => {
+            const v = item[sp.key];
+            return v != null && (v as number) > 0;
+          })
+          .map((sp) => ({
+            catalogCode: item.id,       // UUID — dùng làm key toggle
+            size: sp.size,
+            price: item[sp.key] as number,
+          }));
+
+        return {
+          serviceCode: item.id,         // UUID — dùng làm serviceItemId khi submit
+          serviceName: item.name,
+          duration: "",                 // new-system không có duration
+          catalogs,
+        };
+      })
+      .filter((s) => s.catalogs.length > 0);
+
+    if (services.length > 0) {
+      groups.push({
+        serviceTypeCode: cat,
+        serviceTypeName: CATEGORY_NAMES[cat] ?? cat,
+        services,
+      });
+    }
+  }
+  return groups;
+}
 
 function loadFromStorage<T>(key: string, fallback: T): T {
   if (typeof window === "undefined") return fallback;
@@ -63,6 +133,7 @@ function saveRecentServices(codes: string[]) {
 export function useQuickInvoice() {
   const { getGroupedServices, getRecentVehicles } = useQuickInvoiceManager();
   const { getCustomersByPhoneOrPlate, createCustomer } = useCustomerManager();
+  const { getServices } = useServiceCatalog();
   const { callApi } = useApiService();
 
   const [step, setStep] = useState<Step>("vehicle");
@@ -76,6 +147,7 @@ export function useQuickInvoice() {
   const [recentServiceCodes, setRecentServiceCodes] = useState<string[]>(loadRecentServices);
   const [recentVehicles, setRecentVehicles] = useState<RecentVehicle[]>([]);
   const [serviceGroups, setServiceGroups] = useState<QuickServiceGroup[]>([]);
+  const serviceItemIds = useRef(new Set<string>());
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<CustomerDTO[]>([]);
   const [searching, setSearching] = useState(false);
@@ -87,14 +159,16 @@ export function useQuickInvoice() {
   const startTimeRef = useRef<number>(Date.now());
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Load initial data
+  // Load initial data — dùng new-system services
   useEffect(() => {
     async function load() {
-      const [services, vehicles] = await Promise.all([
-        getGroupedServices(),
+      const [items, vehicles, legacyGroups] = await Promise.all([
+        getServices({ active: true }),
         getRecentVehicles(),
+        getGroupedServices(),
       ]);
-      setServiceGroups(services);
+      serviceItemIds.current = new Set(items.map(item => item.id));
+      setServiceGroups([...legacyGroups, ...adaptServicesToGroups(items)]);
       setRecentVehicles(vehicles);
       setDataLoaded(true);
     }
@@ -132,9 +206,7 @@ export function useQuickInvoice() {
       setVehicle(v);
       setCustomer(c);
       if (!v.size) {
-        console.warn(
-          `Vehicle ${v.licensePlate} has no size from API, defaulting to "M"`
-        );
+        console.warn(`Vehicle ${v.licensePlate} has no size from API, defaulting to "M"`);
       }
       setVehicleSize(v.size || "M");
       setStep("services");
@@ -262,9 +334,10 @@ export function useQuickInvoice() {
         {
           employeeIds: [],
           services: selectedServices.map((s) => ({
-            serviceCatalogCode: s.catalogCode,
-            adjustedPrice: 0,
-            adjustedPriceFlag: false,
+            serviceCatalogCode: serviceItemIds.current.has(s.serviceCode) ? null : s.catalogCode,
+            serviceItemId: serviceItemIds.current.has(s.serviceCode) ? s.serviceCode : undefined,
+            adjustedPrice: serviceItemIds.current.has(s.serviceCode) ? s.price : 0,
+            adjustedPriceFlag: serviceItemIds.current.has(s.serviceCode),
             adjustedPriceReason: "",
             quantity: s.quantity,
           })),

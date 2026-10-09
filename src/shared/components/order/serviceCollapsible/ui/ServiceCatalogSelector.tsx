@@ -23,6 +23,7 @@ const { Option } = Select;
 interface Props {
   service: ServiceDTO;
   selectedServiceIds?: number[];
+  selectedServiceCodes?: string[];
   allServices: ServiceDTO[];
   serviceOptions: any[];
   catalogOptions: any[];
@@ -30,18 +31,20 @@ interface Props {
   loadingCatalogs: boolean;
   priceDiff: number;
   priceValidationError: string;
-  onSelectService: (serviceId: number) => void;
+  onSelectService: (service: ServiceDTO) => void;
   onSelectCatalog: (catalogId: number) => void;
   onToggleAdjustedPrice: (enabled: boolean) => void;
   onSetAdjustedPrice: (price: number) => void;
   onSetAdjustedPriceReason: (reason: string) => void;
   onSetQuantity: (qty: number) => void;
   serviceTypeNames?: Record<string, string>;
+  refetchServices?: () => void;
 }
 
 export default function ServiceCatalogSelector({
   service,
   selectedServiceIds,
+  selectedServiceCodes,
   allServices,
   serviceOptions,
   catalogOptions,
@@ -56,6 +59,7 @@ export default function ServiceCatalogSelector({
   onSetAdjustedPriceReason,
   onSetQuantity,
   serviceTypeNames,
+  refetchServices,
 }: Props) {
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -68,7 +72,10 @@ export default function ServiceCatalogSelector({
           <Button
             type="button"
             variant="outline"
-            onClick={() => setPickerOpen(true)}
+            onClick={() => {
+              refetchServices?.();
+              setPickerOpen(true);
+            }}
             className="w-full h-10 justify-start text-left font-normal"
           >
             <Search className="h-4 w-4 mr-2 text-muted-foreground shrink-0" />
@@ -86,8 +93,8 @@ export default function ServiceCatalogSelector({
             allServices={allServices}
             loadingServices={loadingServices}
             selectedServiceIds={selectedServiceIds ?? []}
+            selectedServiceCodes={selectedServiceCodes ?? []}
             onSelectService={onSelectService}
-            serviceTypeNames={serviceTypeNames}
           />
         </div>
 

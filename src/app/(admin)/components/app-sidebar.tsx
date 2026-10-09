@@ -25,6 +25,7 @@ import {
   FileText,
   Newspaper,
   CalendarClock,
+  Car,
 } from "lucide-react"
 
 import dynamic from "next/dynamic"
@@ -97,6 +98,10 @@ const data = {
       url: "/services",
       icon: ShoppingBag,
       isActive: true,
+      items: [
+        { title: "Bảng giá dịch vụ", url: "/services" },
+        { title: "Danh mục", url: "/service-categories" },
+      ],
     },
     {
       title: "Báo Giá",
@@ -150,6 +155,16 @@ const data = {
       url: "/sizeCar",
       icon: ShoppingBag,
       isActive: true,
+    },
+    {
+      title: "Hãng & Dòng xe",
+      url: "/vehicles/brands",
+      icon: Car,
+      isActive: true,
+      items: [
+        { title: "Hãng xe", url: "/vehicles/brands" },
+        { title: "Dòng xe", url: "/vehicles/brands?tab=models" },
+      ],
     },
     {
       title: "Xe Trùng Lặp",

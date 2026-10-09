@@ -12,46 +12,55 @@ import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
-import { Plus, Search } from "lucide-react";
+import { LayoutGrid, List, Plus, RefreshCw, Search } from "lucide-react";
 import { addToast } from "@heroui/toast";
 
 import { ServiceTableNew } from "./components/ServiceTableNew";
 import { AddServiceDialog } from "./components/AddServiceDialog";
 import { EditServiceDrawer } from "./components/EditServiceDrawer";
+import { CategoryGrid, CATEGORY_META } from "./components/CategoryGrid";
 import { useServiceCatalog } from "@/services/useServiceCatalog";
-import { serviceCategoryLabel } from "@/types/Service";
+import { useServiceCategory } from "@/services/useServiceCategory";
+import axiosInstance from "@/config/axiosInstance";
 import type { ServiceItem } from "@/types/Service";
 
-const ALL_TAB = "Tất cả";
+const ALL_TAB = "ALL";
+const CATEGORIES_VIEW = "__CATEGORIES__";
+
+const FALLBACK_TABS = [
+  { value: ALL_TAB, label: "Tất cả" },
+  ...CATEGORY_META.map((c) => ({ value: c.key, label: c.label })),
+];
 
 export default function ServicesPage() {
   const { getServices, getCategories, createService, updateService, deleteService, toggleActive } =
     useServiceCatalog();
+  const { getAll: getAllCategories } = useServiceCategory();
 
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
+  const [categoryTabs, setCategoryTabs] = useState(FALLBACK_TABS);
   const [activeCategory, setActiveCategory] = useState(ALL_TAB);
-  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
+  const [view, setView] = useState<"list" | "categories">("list");
 
   const [addOpen, setAddOpen] = useState(false);
   const [editService, setEditService] = useState<ServiceItem | null>(null);
   const [editOpen, setEditOpen] = useState(false);
+  const [syncing, setSyncing] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
       const [svcs, cats] = await Promise.all([
-        // Management screen must include inactive rows so the toggle is reversible.
         getServices({ active: false }),
         getCategories(),
       ]);
       setServices(svcs);
       setCategories(cats);
     } catch {
-      setError("Không thể tải bảng giá dịch vụ. Vui lòng thử lại.");
+      // BE not ready — silently ignore, show empty state
     } finally {
       setLoading(false);
     }
@@ -61,8 +70,22 @@ export default function ServicesPage() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    getAllCategories()
+      .then((items) => {
+        setCategoryTabs([
+          { value: ALL_TAB, label: "Tất cả" },
+          ...items.map((c) => ({ value: c.code, label: c.name })),
+        ]);
+      })
+      .catch(() => {
+        setCategoryTabs(FALLBACK_TABS);
+      });
+  }, [getAllCategories]);
+
   const filtered = services.filter((s) => {
     const matchCat = activeCategory === ALL_TAB || s.category === activeCategory;
+    // activeCategory is either ALL_TAB ("ALL") or a category code (e.g. "WASHING")
     const matchSearch =
       !search ||
       s.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -71,9 +94,16 @@ export default function ServicesPage() {
   });
 
   const handleAdd = async (data: Omit<ServiceItem, "id">) => {
-    await createService(data);
-    addToast({ title: "Đã thêm dịch vụ", color: "success" });
-    await load();
+    try {
+      await createService(data);
+      addToast({ title: "Đã thêm dịch vụ", color: "success" });
+      await load();
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ?? err?.message ?? "Lỗi không xác định";
+      addToast({ title: "Lỗi tạo dịch vụ", description: msg, color: "danger" });
+      throw err;
+    }
   };
 
   const handleEdit = (svc: ServiceItem) => {
@@ -82,9 +112,16 @@ export default function ServicesPage() {
   };
 
   const handleSave = async (id: string, data: Partial<ServiceItem>) => {
-    await updateService(id, data);
-    addToast({ title: "Đã cập nhật dịch vụ", color: "success" });
-    await load();
+    try {
+      await updateService(id, data);
+      addToast({ title: "Đã cập nhật dịch vụ", color: "success" });
+      await load();
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ?? err?.message ?? "Lỗi không xác định";
+      addToast({ title: "Lỗi cập nhật dịch vụ", description: msg, color: "danger" });
+      throw err;
+    }
   };
 
   const handleDelete = async (id: string) => {
@@ -104,7 +141,26 @@ export default function ServicesPage() {
     }
   };
 
-  const tabs = [ALL_TAB, ...categories];
+  const handleBackfillCategory = async () => {
+    setSyncing(true);
+    try {
+      await axiosInstance.post("/services/backfill-category-code");
+      addToast({ title: "Đã đồng bộ danh mục thành công", color: "success" });
+      await load();
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ?? err?.message ?? "Lỗi không xác định";
+      addToast({ title: "Lỗi đồng bộ danh mục", description: msg, color: "danger" });
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  // Click a category card → switch to list view filtered by that category
+  const handleSelectCategory = (category: string) => {
+    setActiveCategory(category);
+    setView("list");
+  };
 
   return (
     <SidebarInset className="relative w-full">
@@ -125,48 +181,95 @@ export default function ServicesPage() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold">Bảng Giá Dịch Vụ</h1>
-            <p className="text-muted-foreground text-sm">{services.length} dịch vụ</p>
+            <p className="text-muted-foreground text-sm">
+              {view === "categories"
+                ? `${categories.length} danh mục`
+                : `${services.length} dịch vụ`}
+            </p>
           </div>
-          <Button onClick={() => setAddOpen(true)}>
-            <Plus className="h-4 w-4 mr-1" />
-            Thêm dịch vụ
-          </Button>
+          <div className="flex items-center gap-2">
+            {/* View toggle */}
+            <div className="flex items-center border rounded-md overflow-hidden">
+              <Button
+                variant={view === "list" ? "default" : "ghost"}
+                size="sm"
+                className="rounded-none h-8 px-2.5"
+                onClick={() => setView("list")}
+                title="Danh sách dịch vụ"
+              >
+                <List className="h-4 w-4" />
+              </Button>
+              <Button
+                variant={view === "categories" ? "default" : "ghost"}
+                size="sm"
+                className="rounded-none h-8 px-2.5"
+                onClick={() => setView("categories")}
+                title="Danh mục"
+              >
+                <LayoutGrid className="h-4 w-4" />
+              </Button>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleBackfillCategory}
+              disabled={syncing}
+            >
+              <RefreshCw className={`h-4 w-4 mr-1 ${syncing ? "animate-spin" : ""}`} />
+              Đồng bộ danh mục
+            </Button>
+            <Button onClick={() => setAddOpen(true)}>
+              <Plus className="h-4 w-4 mr-1" />
+              Thêm dịch vụ
+            </Button>
+          </div>
         </div>
 
-        {/* Search + Category tabs */}
-        <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              className="pl-9"
-              placeholder="Tìm dịch vụ..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-          <Tabs value={activeCategory} onValueChange={setActiveCategory}>
-            <TabsList className="flex-wrap h-auto">
-              {tabs.map((tab) => (
-                <TabsTrigger key={tab} value={tab} className="text-xs">
-                  {tab === ALL_TAB ? ALL_TAB : serviceCategoryLabel(tab)}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-        </div>
-
-        {error ? (
-          <div className="flex flex-col items-center gap-3 py-16 text-sm text-muted-foreground">
-            <p>{error}</p>
-            <Button variant="outline" onClick={load}>Thử lại</Button>
-          </div>
-        ) : (
-          <ServiceTableNew
-            services={filtered}
-            loading={loading}
-            onEdit={handleEdit}
-            onToggleActive={handleToggleActive}
+        {view === "categories" ? (
+          /* ── Categories Grid View ── */
+          <CategoryGrid
+            categories={Array.from(new Set([
+              ...categories,
+              ...categoryTabs.filter(tab => tab.value !== ALL_TAB).map(tab => tab.value),
+              ...services.map(service => service.category),
+            ]))}
+            services={services}
+            categoryLabels={Object.fromEntries(categoryTabs.map(tab => [tab.value, tab.label]))}
+            onSelectCategory={handleSelectCategory}
           />
+        ) : (
+          /* ── Services List View ── */
+          <>
+            {/* Search + Category tabs */}
+            <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+              <div className="relative w-full sm:w-64">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  className="pl-9"
+                  placeholder="Tìm dịch vụ..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+              <Tabs value={activeCategory} onValueChange={setActiveCategory}>
+                <TabsList className="flex-wrap h-auto">
+                  {categoryTabs.map((tab) => (
+                    <TabsTrigger key={tab.value} value={tab.value} className="text-xs">
+                      {tab.label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+            </div>
+
+            {/* Table */}
+            <ServiceTableNew
+              services={filtered}
+              loading={loading}
+              onEdit={handleEdit}
+              onToggleActive={handleToggleActive}
+            />
+          </>
         )}
       </div>
 

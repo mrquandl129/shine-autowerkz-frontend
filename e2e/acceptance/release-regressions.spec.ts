@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../fixtures";
 
 test("AUTH-02: blank login is blocked by browser validation", async ({ page }) => {
   await page.goto("/login");

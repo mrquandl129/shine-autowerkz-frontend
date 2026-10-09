@@ -9,6 +9,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { ServiceDTO } from "@/types/OrderResponse";
+import type { ServiceCategoryItem } from "@/types/ServiceCategory";
+import { useServiceCategory } from "@/services/useServiceCategory";
 
 const FAVORITES_KEY = "order-service-favorites";
 const RECENT_KEY = "order-service-recent";
@@ -32,13 +34,8 @@ interface ServicePickerModalProps {
   allServices: ServiceDTO[];
   loadingServices: boolean;
   selectedServiceIds: number[];
-  onSelectService: (serviceId: number) => void;
-  serviceTypeNames?: Record<string, string>;
-}
-
-interface ServiceGroup {
-  typeCode: string;
-  typeName: string;
+  selectedServiceCodes?: string[];
+  onSelectService: (service: ServiceDTO) => void;
 }
 
 export default function ServicePickerModal({
@@ -47,8 +44,8 @@ export default function ServicePickerModal({
   allServices,
   loadingServices,
   selectedServiceIds,
+  selectedServiceCodes = [],
   onSelectService,
-  serviceTypeNames = {},
 }: ServicePickerModalProps) {
   const [activeTab, setActiveTab] = useState(TAB_ALL);
   const [searchQuery, setSearchQuery] = useState("");
@@ -59,43 +56,34 @@ export default function ServicePickerModal({
   const [recentIds, setRecentIds] = useState<number[]>(() =>
     loadFromStorage(RECENT_KEY, [])
   );
+  const [fetchedCategories, setFetchedCategories] = useState<ServiceCategoryItem[]>([]);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const { getAll: getAllCategories } = useServiceCategory();
 
   useEffect(() => {
     if (!open) return;
     setSearchQuery("");
     setSearchAllCategories(false);
     setTimeout(() => searchInputRef.current?.focus(), 100);
-  }, [open]);
-
-  const serviceGroups = useMemo<ServiceGroup[]>(() => {
-    const map = new Map<string, string>();
-    allServices.forEach((s) => {
-      if (s.serviceTypeCode && !map.has(s.serviceTypeCode)) {
-        map.set(
-          s.serviceTypeCode,
-          serviceTypeNames[s.serviceTypeCode] || s.serviceTypeCode
+    getAllCategories(true)
+      .then((cats) => {
+        setFetchedCategories(
+          [...cats].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
         );
-      }
-    });
-    return Array.from(map, ([typeCode, typeName]) => ({ typeCode, typeName }));
-  }, [allServices, serviceTypeNames]);
+      })
+      .catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const tabs = useMemo(() => {
     const list: { code: string; name: string; icon?: "star" | "clock" }[] = [
       { code: TAB_ALL, name: "Tất cả" },
     ];
-    if (favorites.length > 0) {
-      list.push({ code: TAB_FAVORITES, name: "Yêu thích", icon: "star" });
-    }
-    if (recentIds.length > 0) {
-      list.push({ code: TAB_RECENT, name: "Gần đây", icon: "clock" });
-    }
-    serviceGroups.forEach((g) => {
-      list.push({ code: g.typeCode, name: g.typeName });
-    });
+    if (favorites.length > 0) list.push({ code: TAB_FAVORITES, name: "Yêu thích", icon: "star" });
+    if (recentIds.length > 0) list.push({ code: TAB_RECENT, name: "Gần đây", icon: "clock" });
+    fetchedCategories.forEach((c) => list.push({ code: c.code, name: c.name }));
     return list;
-  }, [serviceGroups, favorites, recentIds]);
+  }, [fetchedCategories, favorites, recentIds]);
 
   const displayedServices = useMemo(() => {
     let source: ServiceDTO[];
@@ -109,7 +97,7 @@ export default function ServicePickerModal({
         .map((id) => allServices.find((s) => s.id === id))
         .filter(Boolean) as ServiceDTO[];
     } else {
-      source = allServices.filter((s) => s.serviceTypeCode === activeTab);
+      source = allServices.filter((s) => s.category === activeTab);
     }
 
     if (searchQuery.trim()) {
@@ -144,24 +132,21 @@ export default function ServicePickerModal({
 
   const handleSelect = useCallback(
     (service: ServiceDTO) => {
-      if (selectedServiceIds.includes(service.id)) return;
-
+      const code = service.serviceCode.replace(/^SI_/, "");
+      if (selectedServiceCodes.includes(code) || (!selectedServiceCodes.length && selectedServiceIds.includes(service.id))) return;
       setRecentIds((prev) => {
         const next = [service.id, ...prev.filter((id) => id !== service.id)].slice(0, MAX_RECENT);
         localStorage.setItem(RECENT_KEY, JSON.stringify(next));
         return next;
       });
-
-      onSelectService(service.id);
+      onSelectService(service);   // truyền nguyên object, không lookup lại bằng id
       onClose();
     },
-    [selectedServiceIds, onSelectService, onClose]
+    [selectedServiceIds, selectedServiceCodes, onSelectService, onClose]
   );
 
-  const disabledSet = useMemo(
-    () => new Set(selectedServiceIds),
-    [selectedServiceIds]
-  );
+  const disabledSet = useMemo(() => new Set(selectedServiceIds), [selectedServiceIds]);
+  const selectedCodes = useMemo(() => new Set(selectedServiceCodes), [selectedServiceCodes]);
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
@@ -206,7 +191,7 @@ export default function ServicePickerModal({
             </label>
           )}
 
-          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+          <div className="flex flex-wrap gap-2 pb-1">
             {tabs.map((tab) => (
               <button
                 key={tab.code}
@@ -246,12 +231,14 @@ export default function ServicePickerModal({
           ) : (
             <div className="space-y-1">
               {displayedServices.map((service) => {
-                const isDisabled = disabledSet.has(service.id);
+                const isDisabled = selectedCodes.has(service.serviceCode.replace(/^SI_/, ""))
+                  || (!selectedCodes.size && disabledSet.has(service.id));
                 const isFav = favorites.includes(service.id);
                 return (
                   <div
-                    key={service.id}
+                    key={service.serviceCode}
                     role="button"
+                    aria-disabled={isDisabled}
                     tabIndex={isDisabled ? -1 : 0}
                     onClick={() => handleSelect(service)}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleSelect(service); } }}
@@ -281,7 +268,7 @@ export default function ServicePickerModal({
                         {service.serviceName}
                       </div>
                       <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <span>{service.serviceCode || (service as any).code}</span>
+                        <span>{service.serviceCode}</span>
                         {service.duration && (
                           <>
                             <span>·</span>

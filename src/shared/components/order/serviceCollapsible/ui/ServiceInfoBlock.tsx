@@ -18,8 +18,10 @@ interface ServiceInfoBlockProps {
   canRemove?: boolean;
   serviceIndex: number;
   selectedServiceIds?: number[];
+  selectedServiceCodes?: string[];
   onValidationChange?: (isValid: boolean) => void;
   serviceTypeNames?: Record<string, string>;
+  refetchServices?: () => void;
 }
 
 export default function ServiceInfoBlock({
@@ -32,8 +34,10 @@ export default function ServiceInfoBlock({
   canRemove = false,
   serviceIndex,
   selectedServiceIds,
+  selectedServiceCodes,
   onValidationChange,
   serviceTypeNames,
+  refetchServices,
 }: ServiceInfoBlockProps) {
   const {
     service: managedService,
@@ -118,6 +122,7 @@ export default function ServiceInfoBlock({
         <ServiceCatalogSelector
           service={managedService}
           selectedServiceIds={selectedServiceIds ?? []}
+          selectedServiceCodes={selectedServiceCodes ?? []}
           allServices={allServices}
           serviceOptions={serviceOptions}
           catalogOptions={catalogOptions}
@@ -132,6 +137,7 @@ export default function ServiceInfoBlock({
           onSetAdjustedPriceReason={setAdjustedPriceReason}
           onSetQuantity={setQuantity}
           serviceTypeNames={serviceTypeNames}
+          refetchServices={refetchServices}
         />
       </CardContent>
     </Card>

@@ -24,6 +24,41 @@ function normalizeSize(input?: string) {
   return SIZE_ALIASES[key] ?? input.toUpperCase().trim();
 }
 
+/**
+ * New-system service (từ GET /services) có embedded prices và không có serviceTypeCode.
+ * Detect bằng cách kiểm tra có ít nhất 1 embedded price field.
+ */
+function isNewSystemService(s: ServiceDTO): boolean {
+  return (
+    s.priceS != null ||
+    s.priceM != null ||
+    s.priceL != null ||
+    s.priceSEDAN != null ||
+    s.priceSUV != null ||
+    s.priceOverSize != null
+  );
+}
+
+/** Build synthetic ServiceCatalogDTO[] từ embedded prices của new-system service */
+function buildSyntheticCatalogs(s: ServiceDTO): ServiceCatalogDTO[] {
+  const entries: { size: string; price?: number }[] = [
+    { size: "S",            price: s.priceS },
+    { size: "M",            price: s.priceM },
+    { size: "L",            price: s.priceL },
+    { size: "SEDAN",        price: s.priceSEDAN },
+    { size: "SUV",          price: s.priceSUV },
+    { size: "XL",           price: s.priceOverSize },
+  ];
+  return entries
+    .filter((e) => e.price != null && e.price > 0)
+    .map((e, i) => ({
+      id: -(i + 1),                    // synthetic negative IDs — tránh xung đột với old system
+      code: `SYNTHETIC_${e.size.replace(/\s+/g, "_")}`,
+      size: e.size,
+      listedPrice: e.price!,
+    }));
+}
+
 /** Tìm catalog khớp kích thước xe */
 function matchCatalogByVehicleSize(
   catalogs: ServiceCatalogDTO[],
@@ -83,6 +118,26 @@ export function useServiceManager(
       return;
     }
 
+    // New-system service với ID âm → không có catalog entry trong BE, dùng synthetic luôn
+    if (service.id < 0) {
+      if (isNewSystemService(service)) {
+        // Có embedded prices (service mới chọn từ danh sách) → build synthetic từ prices
+        setCatalogs(buildSyntheticCatalogs(service));
+      } else if (service.serviceCatalog?.listedPrice != null) {
+        // Load từ BE khi edit order: converter đã set serviceCatalog.code = "SI_<uuid>",
+        // listedPrice và size. Build 1 synthetic catalog từ dữ liệu đó để UI hiển thị giá.
+        setCatalogs([{
+          id: -1,
+          code: service.serviceCatalog.code ?? "",
+          size: service.serviceCatalog.size ?? "",
+          listedPrice: service.serviceCatalog.listedPrice,
+        }]);
+      } else {
+        setCatalogs([]);
+      }
+      return;
+    }
+
     let mounted = true;
 
     (async () => {
@@ -94,10 +149,30 @@ export function useServiceManager(
           ...c,
           listedPrice: c.listedPrice ?? c.price ?? 0,
         }));
-        if (mounted) setCatalogs(normalized);
-      } catch (e) {
-        console.error("[useServiceManager] Error loading service catalogs:", e);
-        if (mounted) setCatalogs([]);
+        if (!mounted) return;
+        if (normalized.length > 0) {
+          setCatalogs(normalized);
+        } else if (isNewSystemService(service)) {
+          // Catalog API trả về rỗng (404 / service chưa có catalog entry):
+          // Fallback sang synthetic catalogs từ embedded prices.
+          // Các code SYNTHETIC_* sẽ bị mapper filter ra, không gửi lên BE.
+          setCatalogs(buildSyntheticCatalogs(service));
+        } else {
+          setCatalogs([]);
+        }
+      } catch (e: any) {
+        // 404 là expected cho new-system services (chưa có catalog entry trong old system)
+        // Dùng warn thay vì error để tránh Next.js dev overlay
+        const status = e?.response?.status ?? e?.status;
+        if (status !== 404) {
+          console.warn("[useServiceManager] Unexpected error loading service catalogs:", e);
+        }
+        if (!mounted) return;
+        if (isNewSystemService(service)) {
+          setCatalogs(buildSyntheticCatalogs(service));
+        } else {
+          setCatalogs([]);
+        }
       } finally {
         if (mounted) setLoadingCatalogs(false);
       }
@@ -110,9 +185,11 @@ export function useServiceManager(
 
   // ===== AUTO-CHỌN CATALOG TRÙNG KÍCH THƯỚC XE =====
   useEffect(() => {
-    if (!catalogs.length || !vehicleSize) return;
+    if (!catalogs.length) return;
 
-    const matched = matchCatalogByVehicleSize(catalogs, vehicleSize);
+    // Ưu tiên catalog khớp size xe; fallback sang catalog đầu nếu không match
+    // (dùng cho new-system service load từ BE khi edit: chỉ có 1 catalog duy nhất)
+    const matched = matchCatalogByVehicleSize(catalogs, vehicleSize) ?? (catalogs.length === 1 ? catalogs[0] : null);
     if (!matched) return;
 
     setService((prev) => {
@@ -167,35 +244,22 @@ export function useServiceManager(
   // HANDLERS
   // =========================================================================
 
-  // Chọn dịch vụ (dropdown 1)
+  // Chọn dịch vụ (dropdown 1) — nhận object trực tiếp từ picker, không lookup lại bằng id
   const selectService = useCallback(
-    (serviceId: number) => {
-      const found = services.find((s) => s.id === serviceId);
-      if (!found) return;
-
+    (found: ServiceDTO) => {
       setAdjustedPriceTouched(false);
       setPriceValidationError("");
-
-      setService((prev) => ({
-        ...prev,
-        id: found.id,
+      setService({
+        ...found,
         serviceCode: found.serviceCode || (found as any).code,
-        serviceName: found.serviceName,
-        serviceTypeCode: found.serviceTypeCode,
-        // reset catalog + giá khi đổi dịch vụ
-        serviceCatalog: {
-          id: 0,
-          code: "",
-          size: "",
-          listedPrice: 0,
-        },
+        serviceCatalog: { id: 0, code: "", size: "", listedPrice: 0 },
         adjustedPriceFlag: false,
         adjustedPrice: 0,
         adjustedPriceReason: "",
         quantity: 1,
-      }));
+      });
     },
-    [services]
+    []
   );
 
   // Chọn catalog (dropdown 2)

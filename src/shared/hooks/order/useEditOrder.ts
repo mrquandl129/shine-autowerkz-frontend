@@ -15,10 +15,7 @@ import type {
 } from "@/types/OrderResponse";
 import type { Product } from "@/types/Product";
 import { useCreateInvoice } from "./useCreateOrder";
-import {
-  formatToLocalDateTime,
-  toLocalTimeApiValue,
-} from "@/shared/utils/formatDate";
+import { formatToLocalDateTime, toLocalTimeApiValue } from "@/shared/utils/formatDate";
 
 export function useEditInvoice(id: string | undefined) {
   const router = useRouter();
@@ -38,6 +35,8 @@ export function useEditInvoice(id: string | undefined) {
     handleAddProduct: handleAddProductAt,
     handleRemoveProduct: handleRemoveProductAt,
     handleProductQuantityChange: handleProductQuantityChangeAt,
+    addVehicle,
+    removeVehicleAt,
     currentTotalPrice,
     isNavigating,
     buildEmptyDetail,
@@ -133,8 +132,8 @@ export function useEditInvoice(id: string | undefined) {
       // Nếu là enum, thay string bằng enum thật:
       // paymentType: (raw?.paymentType ?? PaymentType.CASH) as PaymentType,
       // paymentStatus: (raw?.paymentStatus ?? PaymentStatus.PENDING) as PaymentStatus,
-      paymentType: raw?.paymentType ?? "",
-      paymentStatus: raw?.paymentStatus ?? "",
+      paymentType: (raw?.paymentType ?? "") as any, // <-- tạm thời nếu chưa có enum
+      paymentStatus: (raw?.paymentStatus ?? "") as any, // <-- tạm thời nếu chưa có enum
 
       // số
       totalPrice: Number.isFinite(totalPrice) ? totalPrice : 0,
@@ -230,6 +229,7 @@ export function useEditInvoice(id: string | undefined) {
     currentTotalPrice,
     setFormData,
     handleCustomerChange,
+    // Single-vehicle wrappers (backward compat)
     handleVehicleChange,
     handleServiceChange,
     handleInfoOrderDetailChange,
@@ -238,6 +238,17 @@ export function useEditInvoice(id: string | undefined) {
     handleAddProduct,
     handleRemoveProduct,
     handleProductQuantityChange,
+    // Multi-vehicle raw handlers
+    addVehicle,
+    removeVehicleAt,
+    handleVehicleChangeAt,
+    handleServiceChangeAt,
+    addServiceAt,
+    removeServiceAtDetail: removeServiceAtInternal,
+    handleInfoOrderDetailChangeAt,
+    handleAddProductAt,
+    handleRemoveProductAt,
+    handleProductQuantityChangeAt,
     buildEmptyDetail,
     handleUpdateSubmit,
     handleCancel,

@@ -35,7 +35,7 @@ export default function ServiceForm({
   vehicleSize,
 }: OrderDetailBlockProps) {
   //Load danh sách dịch vụ
-  const { services: allServices, loadingServices, serviceTypeNames } = useServiceForm();
+  const { services: allServices, loadingServices, serviceTypeNames, refetchServices } = useServiceForm();
 
   //Dùng để update employee/status/note trong orderDetail
   const updateInfo = (field: string, value: any) => {
@@ -76,6 +76,9 @@ export default function ServiceForm({
             const selectedServiceIds = orderDetail.service
               .filter((_, i) => i !== index)
               .map((s) => s.id);
+            const selectedServiceCodes = orderDetail.service
+              .filter((_, i) => i !== index)
+              .map(service => service.serviceCode.replace(/^SI_/, ""));
             return (
               <ServiceInfoBlock
                 key={index}
@@ -83,6 +86,7 @@ export default function ServiceForm({
                 allServices={allServices}
                 loadingServices={loadingServices}
                 serviceTypeNames={serviceTypeNames}
+                refetchServices={refetchServices}
                 onServiceChange={(updatedService) =>
                   updateService(index, updatedService)
                 }
@@ -95,6 +99,7 @@ export default function ServiceForm({
                 canRemove={orderDetail.service.length > 1}
                 serviceIndex={index}
                 selectedServiceIds={selectedServiceIds}
+                selectedServiceCodes={selectedServiceCodes}
               />
             );
           })}
