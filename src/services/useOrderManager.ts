@@ -7,38 +7,48 @@ import { mapFullOrderToRequest } from "@/utils/mapperCreateOrder";
 import { mapFullOrderToUpdateRequest } from "@/utils/mapperUpdateOrder";
 import { OrderResponseDTO } from "@/types/OrderResponse";
 
+export interface OrderPageQuery {
+  page: number; // 0-based
+  size: number;
+  search?: string;
+  dateFrom?: string; // YYYY-MM-DD
+  dateTo?: string; // YYYY-MM-DD
+  sort?: "payment" | "time" | null;
+}
+
+export interface OrderPage {
+  content: OrderResponseDTO[];
+  totalElements: number;
+  totalPages: number;
+}
+
 export function useOrderManager() {
   const { callApi, loading, setIsLoading } = useApiService();
   const router = useRouter();
 
-  const getAllOrders = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      // The list endpoint is paginated and wrapped in ApiResponse. The orders
-      // page still performs local filtering/pagination, so collect all server
-      // pages before returning the array it expects.
-      const firstResponse = await callApi("get", "orders/?page=0&size=100");
-      const firstPage = firstResponse?.data;
-      if (Array.isArray(firstPage)) return firstPage;
+  // Fetch a single page; search, date range and sorting are applied server-side
+  // so the table never has to download every order.
+  const getOrdersPage = useCallback(
+    async (query: OrderPageQuery): Promise<OrderPage> => {
+      const params = new URLSearchParams({
+        page: String(Math.max(query.page, 0)),
+        size: String(query.size),
+      });
+      if (query.search?.trim()) params.set("search", query.search.trim());
+      if (query.dateFrom) params.set("dateFrom", query.dateFrom);
+      if (query.dateTo) params.set("dateTo", query.dateTo);
+      if (query.sort) params.set("sort", query.sort);
 
-      const content = firstPage?.content ?? [];
-      const totalPages = firstPage?.totalPages ?? 1;
-      if (totalPages <= 1) return content;
-
-      const remainingPages = await Promise.all(
-        Array.from({ length: totalPages - 1 }, (_, index) =>
-          callApi("get", `orders/?page=${index + 1}&size=100`).then(
-            (response) => response?.data?.content ?? []
-          )
-        )
-      );
-      return content.concat(...remainingPages);
-    } catch (error: any) {
-      throw error;
-    } finally {
-      setIsLoading(false);
-    }
-  }, [callApi, setIsLoading]);
+      const response = await callApi("get", `orders/?${params.toString()}`);
+      const page = response?.data;
+      return {
+        content: page?.content ?? [],
+        totalElements: page?.totalElements ?? 0,
+        totalPages: page?.totalPages ?? 0,
+      };
+    },
+    [callApi]
+  );
 
   const getOrderById = useCallback(
     async (id: string) => {
@@ -151,7 +161,7 @@ export function useOrderManager() {
   );
 
   return {
-    getAllOrders,
+    getOrdersPage,
     getOrderById,
     getOrderByCode,
     createOrder,

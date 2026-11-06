@@ -132,7 +132,7 @@ export default function ServicePickerModal({
 
   const handleSelect = useCallback(
     (service: ServiceDTO) => {
-      const code = service.serviceCode.replace(/^SI_/, "");
+      const code = (service.serviceCode ?? "").replace(/^SI_/, "");
       if (selectedServiceCodes.includes(code) || (!selectedServiceCodes.length && selectedServiceIds.includes(service.id))) return;
       setRecentIds((prev) => {
         const next = [service.id, ...prev.filter((id) => id !== service.id)].slice(0, MAX_RECENT);
@@ -231,7 +231,7 @@ export default function ServicePickerModal({
           ) : (
             <div className="space-y-1">
               {displayedServices.map((service) => {
-                const isDisabled = selectedCodes.has(service.serviceCode.replace(/^SI_/, ""))
+                const isDisabled = selectedCodes.has((service.serviceCode ?? "").replace(/^SI_/, ""))
                   || (!selectedCodes.size && disabledSet.has(service.id));
                 const isFav = favorites.includes(service.id);
                 return (

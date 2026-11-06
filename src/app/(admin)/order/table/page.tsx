@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/dist/client/components/navigation";
 
 import Header from "./components/header";
@@ -11,25 +11,78 @@ import LoadingPage from "../../../loading";
 import SearchTable from "./components/sreach";
 import BulkPaymentBar from "./components/BulkPaymentBar";
 import ConfirmBulkPaymentDialog from "./components/ConfirmBulkPaymentDialog";
-import { useBulkPayment } from "@/shared/hooks/order/useBulkPayment";
+import { useBulkPayment, DateFilterType, DateRange } from "@/shared/hooks/order/useBulkPayment";
+
+const SEARCH_DEBOUNCE_MS = 400;
+
+const toIsoDate = (date: Date) => date.toISOString().split("T")[0];
+
+function resolveDateRange(filter: DateFilterType, customRange: DateRange): DateRange | null {
+  const now = new Date();
+  switch (filter) {
+    case "today": {
+      const today = toIsoDate(now);
+      return { from: today, to: today };
+    }
+    case "week": {
+      const monday = new Date(now);
+      monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+      const sunday = new Date(monday);
+      sunday.setDate(monday.getDate() + 6);
+      return { from: toIsoDate(monday), to: toIsoDate(sunday) };
+    }
+    case "month":
+      return {
+        from: toIsoDate(new Date(now.getFullYear(), now.getMonth(), 1)),
+        to: toIsoDate(new Date(now.getFullYear(), now.getMonth() + 1, 0)),
+      };
+    case "custom":
+      return customRange.from && customRange.to ? customRange : null;
+    default:
+      return null;
+  }
+}
 
 export default function WashServiceTable() {
   const [data, setData] = useState<OrderResponseDTO[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState<number>(10);
+  const [totalPages, setTotalPages] = useState(0);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { getAllOrders, loading } = useOrderManager();
+  const { getOrdersPage } = useOrderManager();
   const [selectedFilter, setSelectedFilter] = useState<
     "payment" | "time" | null
   >(null);
   const router = useRouter();
+  const requestIdRef = useRef(0);
+  const refreshRef = useRef<() => Promise<void>>(async () => {});
+
+  // Bulk Payment (refresh is wired through a ref because it depends on filters owned by the hook)
+  const bulkPayment = useBulkPayment(data, () => refreshRef.current());
+
+  const dateRange = useMemo(
+    () => resolveDateRange(bulkPayment.dateFilter, bulkPayment.customRange),
+    [bulkPayment.dateFilter, bulkPayment.customRange]
+  );
 
   const refreshData = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setError(null);
     try {
-      const result: OrderResponseDTO[] = await getAllOrders();
-      const transformed = result
+      const result = await getOrdersPage({
+        page: currentPage - 1,
+        size: itemsPerPage,
+        search: debouncedSearch,
+        dateFrom: dateRange?.from,
+        dateTo: dateRange?.to,
+        sort: selectedFilter,
+      });
+      // Ignore responses that arrive after a newer request was issued.
+      if (requestId !== requestIdRef.current) return;
+      const transformed = result.content
         .filter((order) => !order.deleteFlag)
         .map((order) => ({
           ...order,
@@ -42,155 +95,35 @@ export default function WashServiceTable() {
             : { id: "", name: "Khách lẻ", phone: "", customerName: "Khách lẻ" },
         }));
       setData(transformed);
+      setTotalPages(result.totalPages);
     } catch (error) {
-      console.error("Lỗi khi gọi API get all order:", error);
+      if (requestId !== requestIdRef.current) return;
+      console.error("Lỗi khi gọi API danh sách hóa đơn:", error);
       setError("Không thể tải danh sách hóa đơn. Vui lòng thử lại.");
+    } finally {
+      if (requestId === requestIdRef.current) setHasLoaded(true);
     }
-  }, [getAllOrders]);
+  }, [getOrdersPage, currentPage, itemsPerPage, debouncedSearch, dateRange, selectedFilter]);
 
-  // Bulk Payment
-  const bulkPayment = useBulkPayment(data, refreshData);
+  refreshRef.current = refreshData;
 
   useEffect(() => {
     refreshData();
   }, [refreshData]);
 
-  const filteredData = useMemo(() => {
-    let result = [...data];
-
-    // Lọc theo ngày (bulk payment date filter)
-    if (bulkPayment.dateFilter) {
-      const getRange = () => {
-        const now = new Date();
-        switch (bulkPayment.dateFilter) {
-          case "today": {
-            const today = now.toISOString().split("T")[0];
-            return { from: today, to: today };
-          }
-          case "week": {
-            const dayOfWeek = now.getDay();
-            const monday = new Date(now);
-            monday.setDate(now.getDate() - ((dayOfWeek + 6) % 7));
-            const sunday = new Date(monday);
-            sunday.setDate(monday.getDate() + 6);
-            return {
-              from: monday.toISOString().split("T")[0],
-              to: sunday.toISOString().split("T")[0],
-            };
-          }
-          case "month": {
-            const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-            const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-            return {
-              from: firstDay.toISOString().split("T")[0],
-              to: lastDay.toISOString().split("T")[0],
-            };
-          }
-          case "custom":
-            return bulkPayment.customRange.from && bulkPayment.customRange.to
-              ? bulkPayment.customRange
-              : null;
-          default:
-            return null;
-        }
-      };
-      const range = getRange();
-      if (range) {
-        result = result.filter((order) => {
-          const date = (order.date || "").split("T")[0];
-          return date >= range.from && date <= range.to;
-        });
-      }
-    }
-
-    // Tìm kiếm nếu có
-    if (searchTerm !== "") {
-      const lowerSearch = searchTerm?.toLowerCase() ?? "";
-
-      result = result?.filter(
-        (record) =>
-          (record.orderDetails?.[0]?.vehicle?.licensePlate ?? "")
-            .toLowerCase()
-            .includes(lowerSearch) ||
-          (record.customer?.name ?? "").toLowerCase().includes(lowerSearch) ||
-          (record.orderDetails?.[0]?.vehicle?.brandName ?? "")
-            .toLowerCase()
-            .includes(lowerSearch) ||
-          (record.orderDetails?.[0]?.vehicle?.modelName ?? "")
-            .toLowerCase()
-            .includes(lowerSearch) ||
-          (record.orderDetails?.[0]?.service ?? []).some((service) =>
-            (service?.serviceName ?? "").toLowerCase().includes(lowerSearch)
-          ) ||
-          (record.customer?.name ?? "").toLowerCase().includes(lowerSearch)
-      );
-    }
-
-    // Lọc/sắp theo bộ lọc đã chọn
-    if (selectedFilter === "payment") {
-      result.sort((a, b) => {
-        const getPriority = (order: OrderResponseDTO) => {
-          const status = order.orderDetails[0]?.status;
-          const paymentStatus = order.paymentStatus ?? "";
-
-          const isDone = status === "DONE";
-          const isUnpaid = ["PENDING", "PROCESSING", "UNPAID"].includes(
-            paymentStatus
-          );
-
-          if (isDone && isUnpaid) return 0;
-          if (!isDone && isUnpaid) return 1;
-          return 2;
-        };
-
-        const priorityA = getPriority(a);
-        const priorityB = getPriority(b);
-
-        if (priorityA !== priorityB) return priorityA - priorityB;
-
-        // nếu cùng priority thì sắp theo thời gian gần nhất
-        const timeA = new Date(a.checkIn).getTime();
-        const timeB = new Date(b.checkIn).getTime();
-        return timeB - timeA;
-      });
-    }
-
-    if (selectedFilter === "time") {
-      const getFullCheckInDate = (record: OrderResponseDTO): number => {
-        if (!record.checkIn) return -Infinity;
-
-        const orderDate = new Date(record.date);
-        const [h, m, s] = record.checkIn.split(":").map(Number);
-        const full = new Date(orderDate);
-        full.setHours(h, m, s, 0);
-        return full.getTime();
-      };
-
-      result.sort((a, b) => {
-        const timeA = getFullCheckInDate(a);
-        const timeB = getFullCheckInDate(b);
-        return timeB - timeA;
-      });
-    }
-
-    return result;
-  }, [data, searchTerm, selectedFilter, bulkPayment.dateFilter, bulkPayment.customRange]);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchTerm), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [selectedFilter]);
+  }, [selectedFilter, dateRange]);
 
-  // Calculate pagination
-  const totalItems = filteredData.length;
-  const safeItemsPerPage = itemsPerPage ?? 5;
-  const totalPages = Math.ceil(totalItems / safeItemsPerPage);
-  const startIndex = (currentPage - 1) * safeItemsPerPage;
-  const endIndex = startIndex + safeItemsPerPage;
-  const currentData = filteredData.slice(startIndex, endIndex);
+  const currentData = data;
 
   // Reset to first page when search term changes
   const handleSearch = (term: string) => {
-    console.log(term);
     setSearchTerm(term);
     setCurrentPage(1);
   };
@@ -237,7 +170,7 @@ export default function WashServiceTable() {
   };
   const [isNavigating, setIsNavigating] = useState(false);
 
-  if (loading || isNavigating) {
+  if (!hasLoaded || isNavigating) {
     return <LoadingPage />;
   }
 
