@@ -7,7 +7,9 @@ import { CustomerDTO, VehicleDTO } from "@/types/OrderResponse";
 interface CustomerVehicleSearchItem {
   id: string;
   name: string;
-  phone: string;
+  phone: string | null;
+  zaloName?: string | null;
+  zaloContact?: string | null;
   vehicles?: Array<{
     id: string;
     customerId?: string;
@@ -36,7 +38,14 @@ function mapSearchCustomer(item: CustomerVehicleSearchItem): CustomerDTO {
     customerId: vehicle.customerId ?? item.id,
   }));
 
-  return { id: item.id, name: item.name, phone: item.phone, vehicles };
+  return {
+    id: item.id,
+    name: item.name,
+    phone: item.phone ?? "",
+    zaloName: item.zaloName,
+    zaloContact: item.zaloContact,
+    vehicles,
+  };
 }
 
 export function useCustomerManager() {
@@ -58,8 +67,8 @@ export function useCustomerManager() {
       } catch (error: any) {
         console.error("Lỗi khi tìm khách hàng theo SĐT:", error);
         
-        // Kiểm tra nếu là lỗi 400 và có message từ server
-        if (error.response?.status === 400 && error.response?.data?.message) {
+        // Có message từ server (400 dữ liệu sai, 409 trùng SĐT...) → báo cho người dùng
+        if (error.response?.data?.message) {
           const serverMessage = error.response.data.message;
           const customError = new Error(serverMessage);
           customError.name = 'BadRequest';
@@ -100,7 +109,7 @@ export function useCustomerManager() {
   );
 
   const updateCustomer = useCallback(
-    async (id: string, payload: { customerName: string; phone: string; note?: string }) => {
+    async (id: string, payload: { customerName: string; phone: string; zaloName?: string; note?: string }) => {
       setIsLoading(true);
       try {
         const response = await callApi("patch", `customer/update/${id}`, payload);

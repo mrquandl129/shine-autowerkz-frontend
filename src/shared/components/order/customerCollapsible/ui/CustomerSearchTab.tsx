@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Search, User, Phone } from "lucide-react";
 import { CustomerDTO } from "@/types/OrderResponse";
+import { contactLabel } from "@/shared/utils/customerContact";
 
 interface CustomerSearchTabProps {
   searchTerm: string;
@@ -75,7 +76,7 @@ export default function CustomerSearchTab({
                   </div>
                   <div className="flex items-center gap-2 text-sm text-gray-600">
                     <Phone className="h-3 w-3" />
-                    <span>{c.phone}</span>
+                    <span>{contactLabel(c)}</span>
                   </div>
                   <div className="text-xs text-blue-600">
                     {c.vehicles?.length || 0} xe đăng ký

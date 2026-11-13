@@ -2,12 +2,13 @@
 
 import { formatDistanceToNow } from "date-fns";
 import { vi } from "date-fns/locale";
-import { Calendar, Mail, MapPin, Phone, Receipt, TrendingUp, Wallet } from "lucide-react";
+import { Calendar, Mail, MapPin, MessageCircle, Phone, Receipt, TrendingUp, Wallet } from "lucide-react";
 import { CustomerAvatar } from "../CustomerAvatar";
 import { CustomerStatusBadge } from "../CustomerStatusBadge";
 import { CustomerTagBadge } from "../CustomerTagBadge";
 import type { CustomerDetail } from "@/types/Customer";
 import { CUSTOMER_GENDER_LABELS } from "@/types/Customer";
+import { hasZalo, zaloHref } from "@/shared/utils/customerContact";
 
 const currency = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" });
 
@@ -52,8 +53,33 @@ export function OverviewTab({ customer }: { customer: CustomerDetail }) {
       <div className="space-y-2 rounded-xl border bg-muted/20 p-3">
         <div className="flex items-center gap-2 text-sm">
           <Phone className="size-3.5 text-muted-foreground shrink-0" />
-          <span>{customer.phone}</span>
+          {customer.phone ? (
+            <span>{customer.phone}</span>
+          ) : (
+            <span className="text-muted-foreground italic">Chưa có số điện thoại</span>
+          )}
         </div>
+        {hasZalo(customer) && (
+          <div className="flex items-center gap-2 text-sm">
+            <MessageCircle className="size-3.5 text-blue-500 shrink-0" />
+            <span className="truncate">
+              Zalo: {customer.zaloName || customer.zaloContact}
+              {customer.zaloName && customer.zaloContact && (
+                <span className="text-muted-foreground"> · {customer.zaloContact}</span>
+              )}
+            </span>
+            {zaloHref(customer) && (
+              <a
+                href={zaloHref(customer)!}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-blue-600 hover:underline shrink-0"
+              >
+                Mở Zalo
+              </a>
+            )}
+          </div>
+        )}
         {customer.email && (
           <div className="flex items-center gap-2 text-sm">
             <Mail className="size-3.5 text-muted-foreground shrink-0" />

@@ -30,7 +30,7 @@ import { useCustomerService } from "@/services/useCustomerService";
 import { useVehicleService } from "@/services/useVehicleService";
 import { useBrandManager, type BrandResponse } from "@/services/useBrandManager";
 import { useModelManager, type ModelWithoutBrand } from "@/services/useModelManager";
-import { isValidVietnamesePhone } from "@/shared/utils/checkValidate";
+import { validateCustomerContact } from "@/shared/utils/customerContact";
 import {
   CUSTOMER_GENDER_LABELS,
   CUSTOMER_STATUS_LABELS,
@@ -50,6 +50,8 @@ interface EditCustomerDrawerProps {
 const emptyForm = () => ({
   name: "",
   phone: "",
+  zaloName: "",
+  zaloContact: "",
   email: "",
   gender: "" as CustomerGender | "",
   birthday: "",
@@ -119,6 +121,8 @@ export function EditCustomerDrawer({ open, onOpenChange, customer, onUpdated }: 
       setForm({
         name: customer.name ?? "",
         phone: customer.phone ?? "",
+        zaloName: customer.zaloName ?? "",
+        zaloContact: customer.zaloContact ?? "",
         email: customer.email ?? "",
         gender: customer.gender ?? "",
         birthday: customer.birthday?.substring(0, 10) ?? "",
@@ -153,8 +157,8 @@ export function EditCustomerDrawer({ open, onOpenChange, customer, onUpdated }: 
     if (!customer) return;
     const next: typeof errors = {};
     if (!form.name.trim()) next.name = "Tên khách hàng là bắt buộc";
-    if (!form.phone.trim()) next.phone = "Số điện thoại là bắt buộc";
-    else if (!isValidVietnamesePhone(form.phone)) next.phone = "Số điện thoại không hợp lệ";
+    const contactError = validateCustomerContact(form);
+    if (contactError) next.phone = contactError;
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
@@ -162,7 +166,10 @@ export function EditCustomerDrawer({ open, onOpenChange, customer, onUpdated }: 
     try {
       const updated = await updateCustomer(customer.id, {
         name: form.name.trim(),
+        // Chuỗi rỗng = xoá (khách chuyển sang chỉ liên hệ Zalo hoặc ngược lại)
         phone: form.phone.trim(),
+        zaloName: form.zaloName.trim(),
+        zaloContact: form.zaloContact.trim(),
         email: form.email.trim() || undefined,
         gender: form.gender || undefined,
         birthday: form.birthday || undefined,
@@ -296,15 +303,33 @@ export function EditCustomerDrawer({ open, onOpenChange, customer, onUpdated }: 
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-medium">
-                  Số điện thoại <span className="text-red-500">*</span>
-                </Label>
+                <Label className="text-xs font-medium">Số điện thoại</Label>
                 <Input
                   value={form.phone}
                   onChange={(e) => update("phone", e.target.value)}
+                  placeholder="Để trống nếu khách chỉ dùng Zalo"
                   className={errors.phone ? "border-red-500" : ""}
                 />
                 {errors.phone && <p className="text-xs text-red-600">{errors.phone}</p>}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Tên Zalo</Label>
+                  <Input
+                    value={form.zaloName}
+                    onChange={(e) => update("zaloName", e.target.value)}
+                    placeholder="Tên hiển thị trên Zalo"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Link / ID Zalo</Label>
+                  <Input
+                    value={form.zaloContact}
+                    onChange={(e) => update("zaloContact", e.target.value)}
+                    placeholder="zalo.me/... hoặc SĐT Zalo"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

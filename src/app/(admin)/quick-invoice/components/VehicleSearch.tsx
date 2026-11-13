@@ -2,6 +2,7 @@
 
 import { Search, X, Loader2, Car } from "lucide-react";
 import { CustomerDTO, VehicleDTO } from "@/types/OrderResponse";
+import { contactLabel } from "@/shared/utils/customerContact";
 
 interface VehicleSearchProps {
   searchQuery: string;
@@ -75,7 +76,7 @@ export default function VehicleSearch({
                   </div>
                   <div className="text-right">
                     <div className="text-sm font-medium">{customer.name}</div>
-                    <div className="text-xs text-muted-foreground">{customer.phone}</div>
+                    <div className="text-xs text-muted-foreground">{contactLabel(customer)}</div>
                   </div>
                 </div>
               </button>

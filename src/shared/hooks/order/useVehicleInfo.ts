@@ -194,14 +194,17 @@ export function useVehicleManager(
           description: "Xe đã được liên kết với khách hàng hiện tại.",
           color: "success",
         });
-      } catch {
+      } catch (error: any) {
         addToast({
-          title: "Lỗi",
-          description: "Không thể liên kết xe với khách hàng.",
+          title: "Không thể liên kết xe",
+          description:
+            error?.response?.data?.message ?? "Không thể liên kết xe với khách hàng.",
           color: "danger",
         });
+        return false;
       }
     }
+    return true;
   };
 
   // Xe trùng biển số đã có chủ -> chuyển quyền sở hữu sang khách hàng hiện tại

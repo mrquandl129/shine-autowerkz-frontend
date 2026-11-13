@@ -10,6 +10,7 @@ import {
 import { User, Plus, Minus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CustomerDTO } from "@/types/OrderResponse";
+import { contactLabel } from "@/shared/utils/customerContact";
 
 interface CustomerInfoDisplayProps {
   customer: CustomerDTO | null;
@@ -59,7 +60,7 @@ export default function CustomerInfoDisplay({
                     Số điện thoại
                   </span>
                   <span className="text-base text-gray-800">
-                    {customer.phone}
+                    {contactLabel(customer)}
                   </span>
                 </div>
               </div>

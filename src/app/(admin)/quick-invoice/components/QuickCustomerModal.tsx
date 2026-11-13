@@ -8,6 +8,7 @@ import { useModelManager } from "@/services/useModelManager";
 import { useVehicleService } from "@/services/useVehicleService";
 import { CustomerDTO, VehicleDTO } from "@/types/OrderResponse";
 import LicensePlateInput from "@/shared/components/vehicle/LicensePlateInput";
+import { validateCustomerContact } from "@/shared/utils/customerContact";
 
 interface QuickCustomerModalProps {
   open: boolean;
@@ -43,6 +44,7 @@ export default function QuickCustomerModal({
   const [walkIn, setWalkIn] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [zaloName, setZaloName] = useState("");
   const [plate, setPlate] = useState(defaultPlate);
   const [brandCode, setBrandCode] = useState("");
   const [modelCode, setModelCode] = useState("");
@@ -122,9 +124,16 @@ export default function QuickCustomerModal({
       setError("Vui lòng nhập biển số xe");
       return;
     }
-    if (!walkIn && (!name.trim() || !phone.trim())) {
-      setError("Vui lòng điền tên và số điện thoại khách hàng");
-      return;
+    if (!walkIn) {
+      if (!name.trim()) {
+        setError("Vui lòng điền tên khách hàng");
+        return;
+      }
+      const contactError = validateCustomerContact({ phone, zaloName });
+      if (contactError) {
+        setError(contactError);
+        return;
+      }
     }
     if (plateBlocked && !pendingTransfer) {
       setError(
@@ -145,7 +154,8 @@ export default function QuickCustomerModal({
       if (!walkIn) {
         const customerData = await createCustomer({
           customerName: name.trim(),
-          phone: phone.trim(),
+          phone: phone.trim() || undefined,
+          zaloName: zaloName.trim() || undefined,
           note: "",
         });
         if (!customerData) {
@@ -156,6 +166,7 @@ export default function QuickCustomerModal({
           id: customerData.id,
           name: customerData.customerName || name.trim(),
           phone: customerData.phone || phone.trim(),
+          zaloName: customerData.zaloName || zaloName.trim() || null,
         };
       }
 
@@ -201,6 +212,7 @@ export default function QuickCustomerModal({
       onCreated(vehicle, customerResult);
       setName("");
       setPhone("");
+      setZaloName("");
       setBrandCode("");
       setModelCode("");
       setWalkIn(false);
@@ -318,12 +330,24 @@ export default function QuickCustomerModal({
                 />
               </div>
               <div>
-                <label className="text-sm font-medium text-muted-foreground">Số điện thoại *</label>
+                <label className="text-sm font-medium text-muted-foreground">Số điện thoại</label>
                 <input
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="0901234567"
+                  className="w-full h-12 px-4 mt-1 rounded-xl border border-input bg-background text-base focus:outline-none focus:ring-2 focus:ring-ring"
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-muted-foreground">
+                  Tên Zalo <span className="font-normal">(nếu khách không có SĐT)</span>
+                </label>
+                <input
+                  type="text"
+                  value={zaloName}
+                  onChange={(e) => setZaloName(e.target.value)}
+                  placeholder="Tên hiển thị trên Zalo"
                   className="w-full h-12 px-4 mt-1 rounded-xl border border-input bg-background text-base focus:outline-none focus:ring-2 focus:ring-ring"
                 />
               </div>

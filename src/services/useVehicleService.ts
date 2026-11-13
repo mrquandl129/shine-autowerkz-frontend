@@ -43,7 +43,7 @@ export function useVehicleService() {
         );
         return response?.data ?? null;
       } catch (error) {
-        console.error("Lỗi khi liên kết xe với khách hàng:", error);
+        console.warn("Lỗi khi liên kết xe với khách hàng:", (error as any)?.response?.data?.message ?? error);
         throw error;
       } finally {
         setIsLoading(false);
@@ -62,7 +62,7 @@ export function useVehicleService() {
         );
         return response?.data ?? null;
       } catch (error) {
-        console.error("Lỗi khi chuyển quyền sở hữu xe:", error);
+        console.warn("Lỗi khi chuyển quyền sở hữu xe:", (error as any)?.response?.data?.message ?? error);
         throw error;
       } finally {
         setIsLoading(false);

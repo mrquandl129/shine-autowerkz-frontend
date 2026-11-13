@@ -3,6 +3,7 @@ import { CustomerDTO } from "@/types/OrderResponse";
 import { useCustomerManager } from "@/services/useCustomerManager";
 import { addToast } from "@heroui/toast";
 import { isValidVietnamesePhone } from "@/shared/utils/checkValidate";
+import { validateCustomerContact } from "@/shared/utils/customerContact";
 
 export function useCustomerInfo(
   customer: CustomerDTO | null,
@@ -41,16 +42,18 @@ export function useCustomerInfo(
 
   //Hàm lưu thông tin khách hàng sau khi chỉnh sửa
   const handleEditSave = async () => {
-    if (!editingCustomer.name || !editingCustomer.phone) {
+    if (!editingCustomer.name) {
       addToast({
         title: "Thiếu thông tin",
-        description: "Vui lòng nhập tên và số điện thoại",
+        description: "Vui lòng nhập tên khách hàng",
         color: "warning",
       });
       return;
     }
-    if (!isValidVietnamesePhone(editingCustomer.phone)) {
-      setPhoneError("Số điện thoại không hợp lệ");
+    // Khách có thể chỉ có Zalo, không có SĐT
+    const contactError = validateCustomerContact(editingCustomer);
+    if (contactError) {
+      setPhoneError(contactError);
       return;
     }
     if (!customer?.id) return;
@@ -58,12 +61,15 @@ export function useCustomerInfo(
     try {
       await updateCustomer(customer.id, {
         customerName: editingCustomer.name,
-        phone: editingCustomer.phone,
+        phone: editingCustomer.phone?.trim() ?? "",
+        zaloName: editingCustomer.zaloName?.trim() ?? "",
       });
       onCustomerChange({
         id: customer.id,
         name: editingCustomer.name,
-        phone: editingCustomer.phone,
+        phone: editingCustomer.phone?.trim() ?? "",
+        zaloName: editingCustomer.zaloName?.trim() || null,
+        zaloContact: customer.zaloContact,
         vehicles: customer.vehicles,
       });
       addToast({

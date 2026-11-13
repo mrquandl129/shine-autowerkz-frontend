@@ -96,7 +96,10 @@ export interface OrderDetailDTO {
 export interface CustomerDTO {
   id: string;
   name: string;
+  /** Rỗng nếu khách chỉ liên hệ qua Zalo */
   phone: string;
+  zaloName?: string | null;
+  zaloContact?: string | null;
   vehicles?: VehicleDTO[];
 }
 
