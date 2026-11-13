@@ -51,7 +51,7 @@ test.describe("Missing catalog coverage: shell, master data and import", () => {
   test("[ADM-EMP-001] supports employee list search, empty state and refresh", async ({ page }) => {
     await login(page);
     await page.goto("/employee");
-    const search = page.getByPlaceholder("Tìm kiếm theo tên, SĐT, CMND, trạng thái...");
+    const search = page.getByPlaceholder("Tìm theo tên, SĐT, email...");
     await expect(search).toBeVisible();
     await search.fill("UAT employee that does not exist");
     await expect(page.getByRole("row").filter({ hasText: "UAT employee that does not exist" })).toHaveCount(0);
