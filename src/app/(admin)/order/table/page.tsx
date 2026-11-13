@@ -50,6 +50,7 @@ export default function WashServiceTable() {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState<number>(10);
   const [totalPages, setTotalPages] = useState(0);
+  const [totalElements, setTotalElements] = useState(0);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { getOrdersPage } = useOrderManager();
@@ -96,6 +97,7 @@ export default function WashServiceTable() {
         }));
       setData(transformed);
       setTotalPages(result.totalPages);
+      setTotalElements(result.totalElements);
     } catch (error) {
       if (requestId !== requestIdRef.current) return;
       console.error("Lỗi khi gọi API danh sách hóa đơn:", error);
@@ -228,6 +230,7 @@ export default function WashServiceTable() {
           data={currentData}
           itemsPerPage={itemsPerPage}
           totalPages={totalPages}
+          totalElements={totalElements}
           currentPage={currentPage}
           handleItemsPerPageChange={handleItemsPerPageChange}
           goToFirstPage={goToFirstPage}

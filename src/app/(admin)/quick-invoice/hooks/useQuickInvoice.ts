@@ -131,7 +131,7 @@ function saveRecentServices(codes: string[]) {
 }
 
 export function useQuickInvoice() {
-  const { getGroupedServices, getRecentVehicles } = useQuickInvoiceManager();
+  const { getRecentVehicles } = useQuickInvoiceManager();
   const { getCustomersByPhoneOrPlate, createCustomer } = useCustomerManager();
   const { getServices } = useServiceCatalog();
   const { callApi } = useApiService();
@@ -142,12 +142,11 @@ export function useQuickInvoice() {
   const [vehicleSize, setVehicleSize] = useState<string>("");
   const [selectedServices, setSelectedServices] = useState<QuickServiceItem[]>([]);
   const [discount, setDiscount] = useState<number>(0);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("Unpaid");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("Cash");
   const [favorites, setFavorites] = useState<string[]>(loadFavorites);
   const [recentServiceCodes, setRecentServiceCodes] = useState<string[]>(loadRecentServices);
   const [recentVehicles, setRecentVehicles] = useState<RecentVehicle[]>([]);
   const [serviceGroups, setServiceGroups] = useState<QuickServiceGroup[]>([]);
-  const serviceItemIds = useRef(new Set<string>());
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<CustomerDTO[]>([]);
   const [searching, setSearching] = useState(false);
@@ -162,13 +161,11 @@ export function useQuickInvoice() {
   // Load initial data — dùng new-system services
   useEffect(() => {
     async function load() {
-      const [items, vehicles, legacyGroups] = await Promise.all([
+      const [items, vehicles] = await Promise.all([
         getServices({ active: true }),
         getRecentVehicles(),
-        getGroupedServices(),
       ]);
-      serviceItemIds.current = new Set(items.map(item => item.id));
-      setServiceGroups([...legacyGroups, ...adaptServicesToGroups(items)]);
+      setServiceGroups(adaptServicesToGroups(items));
       setRecentVehicles(vehicles);
       setDataLoaded(true);
     }
@@ -324,7 +321,7 @@ export function useQuickInvoice() {
       checkInTime: formatLocalDateTimeForApi(now).split("T")[1],
       checkOutTime: null,
       paymentType: paymentMethod === "Unpaid" ? "" : paymentMethod,
-      paymentStatus: paymentMethod === "Unpaid" ? "PENDING" : "DONE",
+      paymentStatus: "DONE",   // luôn "Đã thanh toán"
       tip: 0,
       vat: 0,
       discount,
@@ -334,14 +331,14 @@ export function useQuickInvoice() {
         {
           employeeIds: [],
           services: selectedServices.map((s) => ({
-            serviceCatalogCode: serviceItemIds.current.has(s.serviceCode) ? null : s.catalogCode,
-            serviceItemId: serviceItemIds.current.has(s.serviceCode) ? s.serviceCode : undefined,
-            adjustedPrice: serviceItemIds.current.has(s.serviceCode) ? s.price : 0,
-            adjustedPriceFlag: serviceItemIds.current.has(s.serviceCode),
+            serviceCatalogCode: null,      // new-system service: không có catalog trong old system
+            serviceItemId: s.serviceCode,  // UUID từ ServiceItem.id
+            adjustedPrice: s.price,        // giá theo kích thước xe
+            adjustedPriceFlag: true,
             adjustedPriceReason: "",
             quantity: s.quantity,
           })),
-          status: "PENDING",
+          status: "DONE",
           note: "",
           licensePlate: vehicle.licensePlate,
           brandCode: vehicle.brandCode,
@@ -401,7 +398,7 @@ export function useQuickInvoice() {
         discountAmount,
         total,
         paymentMethod,
-        paymentStatus: paymentMethod === "Unpaid" ? "Chưa thanh toán" : "Đã thanh toán",
+        paymentStatus: "Đã thanh toán",  // luôn đã thanh toán
       });
 
       return orderId;
@@ -419,7 +416,7 @@ export function useQuickInvoice() {
     setVehicleSize("");
     setSelectedServices([]);
     setDiscount(0);
-    setPaymentMethod("Unpaid");
+    setPaymentMethod("Cash");
     setSearchQuery("");
     setSearchResults([]);
     startTimeRef.current = Date.now();
