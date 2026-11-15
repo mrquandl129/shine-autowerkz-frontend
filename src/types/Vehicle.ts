@@ -103,3 +103,47 @@ export interface AutoLinkResult {
   skipped: number;
   conflicts: number;
 }
+
+// ── Quản lý xe (trang /vehicles) ─────────────────────────────────────────────
+export type VehicleLinkFilter = "all" | "linked" | "unlinked";
+
+export interface ManagedVehicle {
+  id: string;
+  licensePlate: string;
+  brandCode: string | null;
+  brandName: string | null;
+  modelCode: string | null;
+  modelName: string | null;
+  size: string | null;
+  imageUrl: string | null;
+  note: string | null;
+  customerId: string | null;
+  customerName: string | null;
+  customerPhone: string | null;
+  customerZaloName: string | null;
+  visitCount: number;
+  totalSpending: number;
+  firstVisitDate: string | null;
+  lastVisitDate: string | null;
+  /** Số hoá đơn của xe chưa gắn khách ("Khách lẻ") */
+  unassignedOrderCount: number;
+  createdAt: string | null;
+}
+
+export interface VehicleManagementPage {
+  page: {
+    content: ManagedVehicle[];
+    page: number;
+    size: number;
+    totalElements: number;
+    totalPages: number;
+  };
+  summary: { total: number; linked: number; unlinked: number };
+}
+
+export interface VehicleInfoUpdate {
+  brandCode?: string;
+  modelCode?: string;
+  imageUrl?: string;
+  note?: string;
+}

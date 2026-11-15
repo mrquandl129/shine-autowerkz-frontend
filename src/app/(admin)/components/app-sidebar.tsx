@@ -26,6 +26,7 @@ import {
   Newspaper,
   CalendarClock,
   Car,
+  CarFront,
 } from "lucide-react"
 
 import dynamic from "next/dynamic"
@@ -148,6 +149,12 @@ const data = {
       title: "Khách Hàng",
       url: "/customers",
       icon: Users,
+      isActive: true,
+    },
+    {
+      title: "Xe đã vào xưởng",
+      url: "/vehicles",
+      icon: CarFront,
       isActive: true,
     },
     {

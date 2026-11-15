@@ -11,6 +11,9 @@ import type {
   MergeVehicleRequest,
   MergeVehicleResult,
   PlateCheckResult,
+  VehicleInfoUpdate,
+  VehicleLinkFilter,
+  VehicleManagementPage,
 } from "@/types/Vehicle";
 
 export function useVehicleService() {
@@ -172,9 +175,45 @@ export function useVehicleService() {
     }
   }, [callApi, setIsLoading]);
 
+  // ── Trang Quản lý xe ───────────────────────────────────────────────────────
+  const getManagedVehicles = useCallback(
+    async (query: { search?: string; linked?: VehicleLinkFilter; page: number; size: number }) => {
+      const params = new URLSearchParams({ page: String(query.page), size: String(query.size) });
+      if (query.search?.trim()) params.set("search", query.search.trim());
+      if (query.linked && query.linked !== "all") params.set("linked", query.linked);
+      const response = await callApi("get", `vehicles/management?${params.toString()}`);
+      return (response?.data ?? null) as VehicleManagementPage | null;
+    },
+    [callApi]
+  );
+
+  /** Sửa hãng / dòng xe / ảnh / ghi chú. Biển số không đổi được. */
+  const updateVehicleInfo = useCallback(
+    async (vehicleId: string, data: VehicleInfoUpdate) => {
+      const response = await callApi("patch", `vehicles/${vehicleId}/info`, data);
+      return response?.data ?? null;
+    },
+    [callApi]
+  );
+
+  /** Gắn xe cho khách; includeOrders = gán luôn các hoá đơn "Khách lẻ" của xe cho khách. */
+  const assignVehicleToCustomer = useCallback(
+    async (vehicleId: string, customerId: string, includeOrders: boolean) => {
+      const response = await callApi(
+        "post",
+        `vehicles/${vehicleId}/assign-customer/${customerId}?includeOrders=${includeOrders}`
+      );
+      return (response?.data?.ordersAssigned ?? 0) as number;
+    },
+    [callApi]
+  );
+
   return {
     loading,
     checkPlate,
+    getManagedVehicles,
+    updateVehicleInfo,
+    assignVehicleToCustomer,
     linkCustomerToVehicle,
     transferVehicleOwnership,
     getDuplicateVehicleGroups,
