@@ -24,6 +24,7 @@ import { useVehicleService } from "@/services/useVehicleService";
 import type { ManagedVehicle, VehicleLinkFilter, VehicleManagementPage } from "@/types/Vehicle";
 import { AssignCustomerDialog } from "./components/AssignCustomerDialog";
 import { EditVehicleDialog } from "./components/EditVehicleDialog";
+import { VehicleVisitStats } from "./components/VehicleVisitStats";
 
 const PAGE_SIZE = 20;
 
@@ -126,6 +127,14 @@ export default function VehiclesPage() {
           <StatCard icon={UserCheck} label="Đã có khách hàng" value={summary.linked} tone="bg-emerald-50 text-emerald-600"
             active={filter === "linked"} onClick={() => setFilter("linked")} />
         </div>
+
+        <VehicleVisitStats
+          onSelect={(keyword) => {
+            // Bấm vào hãng / dòng xe → xem tất cả xe thuộc mục đó
+            setFilter("all");
+            setSearch(keyword);
+          }}
+        />
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Tabs value={filter} onValueChange={(v) => setFilter(v as VehicleLinkFilter)}>

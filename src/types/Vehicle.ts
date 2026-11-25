@@ -147,3 +147,26 @@ export interface VehicleInfoUpdate {
   imageUrl?: string;
   note?: string;
 }
+
+// ── Thống kê hãng / dòng xe vào xưởng nhiều nhất ─────────────────────────────
+export interface VehicleVisitGroup {
+  code: string;
+  name: string;
+  brandName: string | null;
+  size: string | null;
+  /** Số lượt vào xưởng (mỗi hoá đơn có xe = 1 lượt) */
+  visits: number;
+  /** Số xe khác nhau */
+  vehicles: number;
+}
+
+export interface VehicleVisitStats {
+  dateFrom: string;
+  dateTo: string;
+  totalVisits: number;
+  totalVehicles: number;
+  unknownBrandVisits: number;
+  unknownModelVisits: number;
+  topBrands: VehicleVisitGroup[];
+  topModels: VehicleVisitGroup[];
+}

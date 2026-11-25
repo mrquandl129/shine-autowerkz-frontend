@@ -14,6 +14,7 @@ import type {
   VehicleInfoUpdate,
   VehicleLinkFilter,
   VehicleManagementPage,
+  VehicleVisitStats,
 } from "@/types/Vehicle";
 
 export function useVehicleService() {
@@ -187,6 +188,18 @@ export function useVehicleService() {
     [callApi]
   );
 
+  /** Top hãng / dòng xe vào xưởng nhiều nhất. dateFrom/dateTo: yyyy-MM-dd, bỏ trống = toàn bộ. */
+  const getVehicleVisitStats = useCallback(
+    async (query: { dateFrom?: string; dateTo?: string; limit?: number }) => {
+      const params = new URLSearchParams({ limit: String(query.limit ?? 10) });
+      if (query.dateFrom) params.set("dateFrom", query.dateFrom);
+      if (query.dateTo) params.set("dateTo", query.dateTo);
+      const response = await callApi("get", `vehicles/management/stats?${params.toString()}`);
+      return (response?.data ?? null) as VehicleVisitStats | null;
+    },
+    [callApi]
+  );
+
   /** Sửa hãng / dòng xe / ảnh / ghi chú. Biển số không đổi được. */
   const updateVehicleInfo = useCallback(
     async (vehicleId: string, data: VehicleInfoUpdate) => {
@@ -212,6 +225,7 @@ export function useVehicleService() {
     loading,
     checkPlate,
     getManagedVehicles,
+    getVehicleVisitStats,
     updateVehicleInfo,
     assignVehicleToCustomer,
     linkCustomerToVehicle,
