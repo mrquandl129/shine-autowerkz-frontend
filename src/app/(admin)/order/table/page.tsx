@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/dist/client/components/navigation";
 
 import Header from "./components/header";
@@ -11,222 +11,140 @@ import LoadingPage from "../../../loading";
 import SearchTable from "./components/sreach";
 import BulkPaymentBar from "./components/BulkPaymentBar";
 import ConfirmBulkPaymentDialog from "./components/ConfirmBulkPaymentDialog";
-import { useBulkPayment } from "@/shared/hooks/order/useBulkPayment";
+import { useBulkPayment, DateFilterType, DateRange } from "@/shared/hooks/order/useBulkPayment";
+
+const SEARCH_DEBOUNCE_MS = 400;
+
+const toIsoDate = (date: Date) => date.toISOString().split("T")[0];
+
+function resolveDateRange(filter: DateFilterType, customRange: DateRange): DateRange | null {
+  const now = new Date();
+  switch (filter) {
+    case "today": {
+      const today = toIsoDate(now);
+      return { from: today, to: today };
+    }
+    case "week": {
+      const monday = new Date(now);
+      monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+      const sunday = new Date(monday);
+      sunday.setDate(monday.getDate() + 6);
+      return { from: toIsoDate(monday), to: toIsoDate(sunday) };
+    }
+    case "month":
+      return {
+        from: toIsoDate(new Date(now.getFullYear(), now.getMonth(), 1)),
+        to: toIsoDate(new Date(now.getFullYear(), now.getMonth() + 1, 0)),
+      };
+    case "custom":
+      return customRange.from && customRange.to ? customRange : null;
+    default:
+      return null;
+  }
+}
 
 export default function WashServiceTable() {
   const [data, setData] = useState<OrderResponseDTO[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
-  const [page, setPage] = useState(0); // 0-based, for server
-  const [pageSize, setPageSize] = useState<number>(10);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState<number>(10);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
-  const { getPagedOrders, loading } = useOrderManager();
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { getOrdersPage } = useOrderManager();
   const [selectedFilter, setSelectedFilter] = useState<
     "payment" | "time" | null
   >(null);
   const router = useRouter();
+  const requestIdRef = useRef(0);
+  const refreshRef = useRef<() => Promise<void>>(async () => {});
 
-  const loadOrders = useCallback(
-    async (p: number, size: number) => {
-      try {
-        const result = await getPagedOrders(p, size);
-        // Support both PageResponse { content, totalPages, totalElements }
-        // and plain array fallback (if BE doesn't support pagination yet)
-        const content: OrderResponseDTO[] = Array.isArray(result)
-          ? result
-          : (result?.content ?? []);
+  // Bulk Payment (refresh is wired through a ref because it depends on filters owned by the hook)
+  const bulkPayment = useBulkPayment(data, () => refreshRef.current());
 
-        const transformed = content
-          .filter((order) => !order.deleteFlag)
-          .map((order) => ({
-            ...order,
-            customer: order.customer
-              ? {
-                  ...order.customer,
-                  customerName: order.customer.name ?? "Khách lẻ",
-                  phone: order.customer.phone ?? "",
-                }
-              : {
-                  id: "",
-                  name: "Khách lẻ",
-                  phone: "",
-                  customerName: "Khách lẻ",
-                },
-          }));
-
-        setData(transformed);
-        setTotalPages(result?.totalPages ?? 1);
-        setTotalElements(result?.totalElements ?? transformed.length);
-      } catch (error) {
-        console.error("Lỗi khi gọi API get all order:", error);
-      }
-    },
-    [getPagedOrders]
+  const dateRange = useMemo(
+    () => resolveDateRange(bulkPayment.dateFilter, bulkPayment.customRange),
+    [bulkPayment.dateFilter, bulkPayment.customRange]
   );
 
-  // Refresh (dùng sau bulk payment) — reload trang hiện tại
   const refreshData = useCallback(async () => {
-    await loadOrders(page, pageSize);
-  }, [loadOrders, page, pageSize]);
-
-  // Bulk Payment
-  const bulkPayment = useBulkPayment(data, refreshData);
-
-  // Fetch khi page hoặc pageSize thay đổi
-  useEffect(() => {
-    loadOrders(page, pageSize);
-  }, [page, pageSize]);
-
-  const filteredData = useMemo(() => {
-    let result = [...data];
-
-    // Lọc theo ngày (bulk payment date filter)
-    if (bulkPayment.dateFilter) {
-      const getRange = () => {
-        const now = new Date();
-        switch (bulkPayment.dateFilter) {
-          case "today": {
-            const today = now.toISOString().split("T")[0];
-            return { from: today, to: today };
-          }
-          case "week": {
-            const dayOfWeek = now.getDay();
-            const monday = new Date(now);
-            monday.setDate(now.getDate() - ((dayOfWeek + 6) % 7));
-            const sunday = new Date(monday);
-            sunday.setDate(monday.getDate() + 6);
-            return {
-              from: monday.toISOString().split("T")[0],
-              to: sunday.toISOString().split("T")[0],
-            };
-          }
-          case "month": {
-            const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-            const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-            return {
-              from: firstDay.toISOString().split("T")[0],
-              to: lastDay.toISOString().split("T")[0],
-            };
-          }
-          case "custom":
-            return bulkPayment.customRange.from && bulkPayment.customRange.to
-              ? bulkPayment.customRange
-              : null;
-          default:
-            return null;
-        }
-      };
-      const range = getRange();
-      if (range) {
-        result = result.filter((order) => {
-          const date = (order.date || "").split("T")[0];
-          return date >= range.from && date <= range.to;
-        });
-      }
-    }
-
-    // Tìm kiếm nếu có
-    if (searchTerm !== "") {
-      const lowerSearch = searchTerm?.toLowerCase() ?? "";
-
-      result = result?.filter(
-        (record) =>
-          (record.orderDetails?.[0]?.vehicle?.licensePlate ?? "")
-            .toLowerCase()
-            .includes(lowerSearch) ||
-          (record.customer?.name ?? "").toLowerCase().includes(lowerSearch) ||
-          (record.orderDetails?.[0]?.vehicle?.brandName ?? "")
-            .toLowerCase()
-            .includes(lowerSearch) ||
-          (record.orderDetails?.[0]?.vehicle?.modelName ?? "")
-            .toLowerCase()
-            .includes(lowerSearch) ||
-          (record.orderDetails?.[0]?.service ?? []).some((service) =>
-            (service?.serviceName ?? "").toLowerCase().includes(lowerSearch)
-          ) ||
-          (record.customer?.name ?? "").toLowerCase().includes(lowerSearch)
-      );
-    }
-
-    // Lọc/sắp theo bộ lọc đã chọn
-    if (selectedFilter === "payment") {
-      result.sort((a, b) => {
-        const getPriority = (order: OrderResponseDTO) => {
-          const status = order.orderDetails[0]?.status;
-          const paymentStatus = order.paymentStatus ?? "";
-
-          const isDone = status === "DONE";
-          const isUnpaid = ["PENDING", "PROCESSING", "UNPAID"].includes(
-            paymentStatus
-          );
-
-          if (isDone && isUnpaid) return 0;
-          if (!isDone && isUnpaid) return 1;
-          return 2;
-        };
-
-        const priorityA = getPriority(a);
-        const priorityB = getPriority(b);
-
-        if (priorityA !== priorityB) return priorityA - priorityB;
-
-        // nếu cùng priority thì sắp theo thời gian gần nhất
-        const timeA = new Date(a.checkIn).getTime();
-        const timeB = new Date(b.checkIn).getTime();
-        return timeB - timeA;
+    const requestId = ++requestIdRef.current;
+    setError(null);
+    try {
+      const result = await getOrdersPage({
+        page: currentPage - 1,
+        size: itemsPerPage,
+        search: debouncedSearch,
+        dateFrom: dateRange?.from,
+        dateTo: dateRange?.to,
+        sort: selectedFilter,
       });
+      // Ignore responses that arrive after a newer request was issued.
+      if (requestId !== requestIdRef.current) return;
+      const transformed = result.content
+        .filter((order) => !order.deleteFlag)
+        .map((order) => ({
+          ...order,
+          customer: order.customer
+            ? {
+                ...order.customer,
+                customerName: order.customer.name ?? "Khách lẻ",
+                phone: order.customer.phone ?? "",
+              }
+            : { id: "", name: "Khách lẻ", phone: "", customerName: "Khách lẻ" },
+        }));
+      setData(transformed);
+      setTotalPages(result.totalPages);
+      setTotalElements(result.totalElements);
+    } catch (error) {
+      if (requestId !== requestIdRef.current) return;
+      console.error("Lỗi khi gọi API danh sách hóa đơn:", error);
+      setError("Không thể tải danh sách hóa đơn. Vui lòng thử lại.");
+    } finally {
+      if (requestId === requestIdRef.current) setHasLoaded(true);
     }
+  }, [getOrdersPage, currentPage, itemsPerPage, debouncedSearch, dateRange, selectedFilter]);
 
-    if (selectedFilter === "time") {
-      const getFullCheckInDate = (record: OrderResponseDTO): number => {
-        if (!record.checkIn) return -Infinity;
+  refreshRef.current = refreshData;
 
-        const orderDate = new Date(record.date);
-        const [h, m, s] = record.checkIn.split(":").map(Number);
-        const full = new Date(orderDate);
-        full.setHours(h, m, s, 0);
-        return full.getTime();
-      };
-
-      result.sort((a, b) => {
-        const timeA = getFullCheckInDate(a);
-        const timeB = getFullCheckInDate(b);
-        return timeB - timeA;
-      });
-    }
-
-    return result;
-  }, [data, searchTerm, selectedFilter, bulkPayment.dateFilter, bulkPayment.customRange]);
-
-  // Reset về trang đầu khi filter hoặc search thay đổi
   useEffect(() => {
-    setPage(0);
-  }, [selectedFilter]);
+    refreshData();
+  }, [refreshData]);
 
-  // currentPage 1-based cho UI
-  const currentPage = page + 1;
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchTerm), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
-  // Pagination handlers (chuyển đổi giữa 1-based UI và 0-based server)
-  const goToFirstPage = () => setPage(0);
-  const goToLastPage = () => setPage(Math.max(0, totalPages - 1));
-  const goToPreviousPage = () => setPage((p) => Math.max(0, p - 1));
-  const goToNextPage = () =>
-    setPage((p) => Math.min(totalPages - 1, p + 1));
-  const goToPage = (p: number) => setPage(p - 1); // p là 1-based từ UI
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedFilter, dateRange]);
 
-  // Reset về trang đầu khi search thay đổi
+  const currentData = data;
+
+  // Reset to first page when search term changes
   const handleSearch = (term: string) => {
     setSearchTerm(term);
-    setPage(0);
+    setCurrentPage(1);
   };
 
-  // Thay đổi số bản ghi mỗi trang
+  // Handle items per page change
   const handleItemsPerPageChange = (value: string) => {
-    setPageSize(Number(value));
-    setPage(0);
+    setItemsPerPage(Number(value));
+    setCurrentPage(1);
   };
 
-  // Tạo danh sách số trang cho pagination UI (1-based)
+  // Pagination handlers
+  const goToFirstPage = () => setCurrentPage(1);
+  const goToLastPage = () => setCurrentPage(totalPages);
+  const goToPreviousPage = () => setCurrentPage(Math.max(1, currentPage - 1));
+  const goToNextPage = () =>
+    setCurrentPage(Math.min(totalPages, currentPage + 1));
+  const goToPage = (page: number) => setCurrentPage(page);
+
+  // Generate page numbers for pagination
   const getPageNumbers = () => {
     const pages = [];
     const maxVisiblePages = 5;
@@ -254,8 +172,23 @@ export default function WashServiceTable() {
   };
   const [isNavigating, setIsNavigating] = useState(false);
 
-  if (loading || isNavigating) {
+  if (!hasLoaded || isNavigating) {
     return <LoadingPage />;
+  }
+
+  if (error) {
+    return (
+      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
+        <p>{error}</p>
+        <button
+          type="button"
+          className="rounded-md border px-4 py-2 text-foreground hover:bg-muted"
+          onClick={refreshData}
+        >
+          Thử lại
+        </button>
+      </div>
+    );
   }
 
   return (
@@ -294,8 +227,8 @@ export default function WashServiceTable() {
         />
 
         <OrderTable
-          data={filteredData}
-          itemsPerPage={pageSize}
+          data={currentData}
+          itemsPerPage={itemsPerPage}
           totalPages={totalPages}
           totalElements={totalElements}
           currentPage={currentPage}

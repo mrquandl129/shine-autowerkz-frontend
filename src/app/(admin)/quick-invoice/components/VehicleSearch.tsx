@@ -2,6 +2,7 @@
 
 import { Search, X, Loader2, Car } from "lucide-react";
 import { CustomerDTO, VehicleDTO } from "@/types/OrderResponse";
+import { contactLabel } from "@/shared/utils/customerContact";
 
 interface VehicleSearchProps {
   searchQuery: string;
@@ -75,7 +76,7 @@ export default function VehicleSearch({
                   </div>
                   <div className="text-right">
                     <div className="text-sm font-medium">{customer.name}</div>
-                    <div className="text-xs text-muted-foreground">{customer.phone}</div>
+                    <div className="text-xs text-muted-foreground">{contactLabel(customer)}</div>
                   </div>
                 </div>
               </button>
@@ -88,7 +89,7 @@ export default function VehicleSearch({
       {showNoResults && (
         <div className="space-y-3 p-4 rounded-xl border border-dashed border-muted-foreground/30 bg-muted/30">
           <p className="text-sm text-muted-foreground text-center">
-            Không tìm thấy xe <span className="font-semibold text-foreground">"{trimmedQuery}"</span>
+            Không tìm thấy xe <span className="font-semibold text-foreground">&quot;{trimmedQuery}&quot;</span>
           </p>
           <button
             onClick={() => onOpenNewVehicleModal?.()}

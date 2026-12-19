@@ -7,20 +7,22 @@ import { Employee } from "@/types/Employee";
 export function useEmployeeManager() {
   const { callApi, loading, setIsLoading } = useApiService();
 
-  const getAllEmployees = useCallback(async () => {
+  /** status: "active" = chưa nghỉ việc, "resigned" = đã nghỉ việc, bỏ trống = tất cả */
+  const getAllEmployees = useCallback(async (status?: "active" | "resigned") => {
     setIsLoading(true);
     try {
-      const response = await callApi("get", "employee/");
+      const response = await callApi("get", status ? `employee/?status=${status}` : "employee/");
       return response?.data ?? [];
     } catch (error : any) {
         console.error("Lỗi khi lấy tất cả thông tin nhân viên:", error);
 
-        if (error.response?.status === 400 && error.response?.data?.message) {
+        if (error.response?.data?.message) {
           const serverMessage = error.response.data.message;
           const customError = new Error(serverMessage);
           customError.name = 'BadRequest';
           throw customError;
         }
+        throw error;
     } finally {
       setIsLoading(false);
     }
@@ -30,16 +32,17 @@ export function useEmployeeManager() {
     setIsLoading(true);
     try {
       const response = await callApi("get", `employee/${id}`);
-      return response?.data;
+      return response;
     } catch (error : any) {
         console.error("Lỗi khi lấy thông tin nhân viên:", error);
 
-        if (error.response?.status === 400 && error.response?.data?.message) {
+        if (error.response?.data?.message) {
           const serverMessage = error.response.data.message;
           const customError = new Error(serverMessage);
           customError.name = 'BadRequest';
           throw customError;
         }
+        throw error;
     } finally {
       setIsLoading(false);
     }
@@ -54,7 +57,7 @@ export function useEmployeeManager() {
       } catch (error : any) {
         console.error("Lỗi khi tạo mới nhân viên:", error);
 
-        if (error.response?.status === 400 && error.response?.data?.message) {
+        if (error.response?.data?.message) {
           const serverMessage = error.response.data.message;
           const customError = new Error(serverMessage);
           customError.name = 'BadRequest';
@@ -81,7 +84,7 @@ export function useEmployeeManager() {
       } catch (error: any) {
         console.error("Lỗi khi cập nhật nhân viên:", error);
 
-        if (error.response?.status === 400 && error.response?.data?.message) {
+        if (error.response?.data?.message) {
           const serverMessage = error.response.data.message;
           const customError = new Error(serverMessage);
           customError.name = 'BadRequest';

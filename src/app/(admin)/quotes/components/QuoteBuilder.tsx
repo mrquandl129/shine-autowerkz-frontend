@@ -148,7 +148,7 @@ export function QuoteBuilder({ initialQuote }: Props) {
       serviceId: svc.id,
       serviceName: svc.name,
       brand: svc.brand,
-      type: svc.typeDetail,
+      type: svc.type,
       warranty: svc.warranty,
       price,
       isBonus: false,
@@ -162,7 +162,7 @@ export function QuoteBuilder({ initialQuote }: Props) {
       serviceId: svc.id,
       serviceName: svc.name,
       brand: svc.brand,
-      type: svc.typeDetail,
+      type: svc.type,
       warranty: svc.warranty,
       price, // reference price
       isBonus: true,
@@ -398,7 +398,7 @@ export function QuoteBuilder({ initialQuote }: Props) {
             <CardContent>
               {mainItems.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg">
-                  Chưa có dịch vụ nào. Nhấn "Thêm dịch vụ" để chọn.
+                  Chưa có dịch vụ nào. Nhấn &quot;Thêm dịch vụ&quot; để chọn.
                 </div>
               ) : (
                 <Table>

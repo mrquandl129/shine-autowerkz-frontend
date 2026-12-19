@@ -10,6 +10,13 @@ import type {
   SegmentBadge,
 } from "@/types/Segment";
 
+function unwrap<T>(value: T | { data?: T }): T {
+  if (value && typeof value === "object" && "data" in value && "success" in value) {
+    return (value as { data?: T }).data as T;
+  }
+  return value as T;
+}
+
 export function useSegmentManager() {
   const [segments, setSegments] = useState<CustomerSegment[]>([]);
   const [customers, setCustomers] = useState<CustomerWithSegments[]>([]);
@@ -21,7 +28,8 @@ export function useSegmentManager() {
     setLoading(true);
     try {
       const res = await api.get("customer-segments");
-      setSegments(Array.isArray(res.data) ? res.data : []);
+      const data = unwrap<CustomerSegment[]>(res.data);
+      setSegments(Array.isArray(data) ? data : []);
     } catch (e) {
       console.error("Failed to load segments", e);
       setSegments([]);
@@ -32,12 +40,12 @@ export function useSegmentManager() {
 
   const createSegment = useCallback(async (data: any) => {
     const res = await api.post("customer-segments", data);
-    return res.data;
+    return unwrap<CustomerSegment>(res.data);
   }, []);
 
   const updateSegment = useCallback(async (id: number, data: any) => {
     const res = await api.patch(`customer-segments/${id}`, data);
-    return res.data;
+    return unwrap<CustomerSegment>(res.data);
   }, []);
 
   const deleteSegment = useCallback(async (id: number) => {
@@ -48,7 +56,7 @@ export function useSegmentManager() {
     setLoading(true);
     try {
       const res = await api.post("customer-segments/preview", data);
-      const p = res.data;
+      const p = unwrap<SegmentPreview>(res.data);
       const safe = p ? {
         ...p,
         matchCount: p.matchCount ?? 0,
@@ -73,7 +81,7 @@ export function useSegmentManager() {
     setLoading(true);
     try {
       const res = await api.get("customer-segments/dashboard");
-      const d = res.data;
+      const d = unwrap<SegmentDashboard>(res.data);
       setDashboard(d ? {
         segments: Array.isArray(d.segments) ? d.segments : [],
         topSpenders: Array.isArray(d.topSpenders) ? d.topSpenders : [],
@@ -91,7 +99,8 @@ export function useSegmentManager() {
     setLoading(true);
     try {
       const res = await api.get("customer-segments/customers");
-      setCustomers(Array.isArray(res.data) ? res.data : []);
+      const data = unwrap<CustomerWithSegments[]>(res.data);
+      setCustomers(Array.isArray(data) ? data : []);
     } catch (e) {
       console.error("Failed to load customers with segments", e);
       setCustomers([]);

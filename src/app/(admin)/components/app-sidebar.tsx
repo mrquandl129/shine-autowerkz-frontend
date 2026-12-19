@@ -23,7 +23,10 @@ import {
   ClipboardList,
   AlertTriangle,
   FileText,
+  Newspaper,
+  CalendarClock,
   Car,
+  CarFront,
 } from "lucide-react"
 
 import dynamic from "next/dynamic"
@@ -80,6 +83,12 @@ const data = {
       // ],
     },
     {
+      title: "Lịch hẹn",
+      url: "/appointments",
+      icon: CalendarClock,
+      isActive: true,
+    },
+    {
       title: "Quản lý Nhân Viên",
       url: "/employee",
       icon: Users,
@@ -99,6 +108,12 @@ const data = {
       title: "Báo Giá",
       url: "/quotes",
       icon: FileText,
+      isActive: true,
+    },
+    {
+      title: "Quản lý Blog",
+      url: "/blog",
+      icon: Newspaper,
       isActive: true,
     },
     {
@@ -134,6 +149,12 @@ const data = {
       title: "Khách Hàng",
       url: "/customers",
       icon: Users,
+      isActive: true,
+    },
+    {
+      title: "Xe đã vào xưởng",
+      url: "/vehicles",
+      icon: CarFront,
       isActive: true,
     },
     {

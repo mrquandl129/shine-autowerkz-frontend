@@ -26,7 +26,10 @@ export interface PageResponse<T> {
 export interface CustomerListItem {
   id: string;
   name: string;
-  phone: string;
+  /** Có thể trống nếu khách chỉ liên hệ qua Zalo */
+  phone?: string | null;
+  zaloName?: string | null;
+  zaloContact?: string | null;
   email?: string | null;
   avatarUrl?: string | null;
   vehicles: { id: string; licensePlate: string }[];
@@ -106,7 +109,10 @@ export interface CustomerStats {
 export interface CustomerDetail {
   id: string;
   name: string;
-  phone: string;
+  /** Có thể trống nếu khách chỉ liên hệ qua Zalo */
+  phone?: string | null;
+  zaloName?: string | null;
+  zaloContact?: string | null;
   email?: string | null;
   gender?: CustomerGender | null;
   birthday?: string | null;
@@ -141,7 +147,10 @@ export interface CustomerVehicleDraft {
 
 export interface CreateCustomerPayload {
   name: string;
-  phone: string;
+  /** Bắt buộc có phone hoặc zaloName/zaloContact. Chuỗi rỗng khi cập nhật = xoá. */
+  phone?: string;
+  zaloName?: string;
+  zaloContact?: string;
   email?: string;
   gender?: CustomerGender;
   birthday?: string;

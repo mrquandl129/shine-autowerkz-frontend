@@ -24,13 +24,21 @@ export default function CustomerInfoForm({ editingCustomer, phoneError, updateEd
         />
       </div>
       <div className="space-y-2">
-        <Label>Số điện thoại *</Label>
+        <Label>Số điện thoại</Label>
         <Input
           placeholder="Nhập số điện thoại"
           value={editingCustomer.phone || ""}
           onChange={(e) => updateEditingCustomer("phone", e.target.value)}
         />
         {phoneError && <p className="text-sm text-red-600 mt-1">{phoneError}</p>}
+      </div>
+      <div className="space-y-2 md:col-span-2">
+        <Label>Tên Zalo</Label>
+        <Input
+          placeholder="Dùng khi khách chỉ liên hệ qua Zalo, không có SĐT"
+          value={editingCustomer.zaloName || ""}
+          onChange={(e) => updateEditingCustomer("zaloName", e.target.value)}
+        />
       </div>
       <div className="col-span-2 flex gap-2">
         <Button size="sm" type="button" onClick={onSave}><Save className="h-4 w-4 mr-2" />Lưu</Button>

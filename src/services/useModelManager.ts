@@ -25,7 +25,7 @@ export function useModelManager() {
     setIsLoading(true);
     try {
       const response = await callApi("get", "model/");
-      return response?.data;
+      return response?.data ?? [];
     } catch (error: any) {
       throw error;
     } finally {

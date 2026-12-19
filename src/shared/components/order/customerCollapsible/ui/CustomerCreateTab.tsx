@@ -7,8 +7,8 @@ import { isValidVietnamesePhone } from "@/shared/utils/checkValidate";
 import { Save, UserPlus } from "lucide-react";
 
 interface CustomerCreateTabProps {
-  newCustomer: { name?: string; phone?: string };
-  setNewCustomer: (field: "name" | "phone", value: string) => void;
+  newCustomer: { name?: string; phone?: string; zaloName?: string | null };
+  setNewCustomer: (field: "name" | "phone" | "zaloName", value: string) => void;
   phoneError: string | null;
   setPhoneError: (err: string | null) => void;
   isCreating: boolean;
@@ -38,7 +38,7 @@ export default function CustomerCreateTab({
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="phone">Số điện thoại *</Label>
+          <Label htmlFor="phone">Số điện thoại</Label>
           <Input
             id="phone"
             value={newCustomer.phone || ""}
@@ -57,12 +57,28 @@ export default function CustomerCreateTab({
             <p className="text-sm text-red-600 mt-1">{phoneError}</p>
           )}
         </div>
+        <div className="space-y-2 md:col-span-2">
+          <Label htmlFor="zaloName">Tên Zalo</Label>
+          <Input
+            id="zaloName"
+            value={newCustomer.zaloName || ""}
+            onChange={(e) => {
+              setNewCustomer("zaloName", e.target.value);
+              if (e.target.value.trim()) setPhoneError(null);
+            }}
+            placeholder="Dùng khi khách chỉ liên hệ qua Zalo, không có SĐT"
+          />
+        </div>
       </div>
 
       <div className="space-y-2 border-t pt-4">
         <Button
           onClick={onCreate}
-          disabled={isCreating || !newCustomer.name || !newCustomer.phone}
+          disabled={
+            isCreating ||
+            !newCustomer.name?.trim() ||
+            (!newCustomer.phone?.trim() && !newCustomer.zaloName?.trim())
+          }
           className="w-full"
         >
           {isCreating ? (

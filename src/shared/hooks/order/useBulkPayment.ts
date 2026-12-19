@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { addToast } from "@heroui/toast";
 import { useOrderManager } from "@/services/useOrderManager";
 import type { OrderResponseDTO } from "@/types/OrderResponse";
@@ -74,6 +74,11 @@ export function useBulkPayment(
   const [isProcessing, setIsProcessing] = useState(false);
 
   const { bulkUpdatePaymentStatus } = useOrderManager();
+
+  // allData is only the current server page, so remember the price of every
+  // order seen; selections made on other pages keep counting toward the total.
+  const priceByIdRef = useRef<Map<string, number>>(new Map());
+  allData.forEach((o) => priceByIdRef.current.set(o.id, o.totalPrice || 0));
 
   // =========================================================================
   // COMPUTED - Filtered data for date range
@@ -197,9 +202,7 @@ export function useBulkPayment(
   const executeBulkPayment = useCallback(async () => {
     setIsProcessing(true);
 
-    const orderIds = allData
-      .filter((o) => selectedIds.has(o.id))
-      .map((o) => o.id);
+    const orderIds = Array.from(selectedIds);
 
     try {
       const updatedCount = await bulkUpdatePaymentStatus(orderIds, "DONE");
@@ -225,7 +228,7 @@ export function useBulkPayment(
     } finally {
       setIsProcessing(false);
     }
-  }, [allData, selectedIds, bulkUpdatePaymentStatus, clearSelection, onRefresh]);
+  }, [selectedIds, bulkUpdatePaymentStatus, clearSelection, onRefresh]);
 
   // =========================================================================
   // COMPUTED
@@ -233,9 +236,10 @@ export function useBulkPayment(
 
   const selectedCount = selectedIds.size;
 
-  const selectedTotalPrice = allData
-    .filter((o) => selectedIds.has(o.id))
-    .reduce((sum, o) => sum + (o.totalPrice || 0), 0);
+  const selectedTotalPrice = Array.from(selectedIds).reduce(
+    (sum, id) => sum + (priceByIdRef.current.get(id) ?? 0),
+    0
+  );
 
   // =========================================================================
   // RETURN

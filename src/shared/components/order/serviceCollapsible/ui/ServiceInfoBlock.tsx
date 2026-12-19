@@ -18,6 +18,7 @@ interface ServiceInfoBlockProps {
   canRemove?: boolean;
   serviceIndex: number;
   selectedServiceIds?: number[];
+  selectedServiceCodes?: string[];
   onValidationChange?: (isValid: boolean) => void;
   serviceTypeNames?: Record<string, string>;
   refetchServices?: () => void;
@@ -33,6 +34,7 @@ export default function ServiceInfoBlock({
   canRemove = false,
   serviceIndex,
   selectedServiceIds,
+  selectedServiceCodes,
   onValidationChange,
   serviceTypeNames,
   refetchServices,
@@ -120,6 +122,7 @@ export default function ServiceInfoBlock({
         <ServiceCatalogSelector
           service={managedService}
           selectedServiceIds={selectedServiceIds ?? []}
+          selectedServiceCodes={selectedServiceCodes ?? []}
           allServices={allServices}
           serviceOptions={serviceOptions}
           catalogOptions={catalogOptions}

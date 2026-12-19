@@ -81,10 +81,11 @@ export function getCategoryLabel(key: string): string {
 interface CategoryGridProps {
   categories: string[];
   services: ServiceItem[];
+  categoryLabels?: Record<string, string>;
   onSelectCategory: (category: string) => void;
 }
 
-export function CategoryGrid({ categories, services, onSelectCategory }: CategoryGridProps) {
+export function CategoryGrid({ categories, services, categoryLabels = {}, onSelectCategory }: CategoryGridProps) {
   // Build count map
   const countMap: Record<string, number> = {};
   for (const svc of services) {
@@ -137,7 +138,7 @@ export function CategoryGrid({ categories, services, onSelectCategory }: Categor
 
                 {/* Label */}
                 <div>
-                  <p className={`font-semibold text-base ${meta.textColor}`}>{meta.label}</p>
+              <p className={`font-semibold text-base ${meta.textColor}`}>{categoryLabels[meta.key] ?? meta.label}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     {activeCount} đang hoạt động · {count - activeCount} ẩn
                   </p>

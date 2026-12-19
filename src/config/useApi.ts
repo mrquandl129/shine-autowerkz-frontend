@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import api from "@/config/axiosInstance";
 import { addToast } from "@heroui/react";
@@ -19,8 +18,15 @@ const useApiService = () => {
         const response = await api[method](cleanUrl, data);
         return response.data;
       } catch (e: any) {
-		console.error(e);
-		throw e;
+        // 4xx là lỗi nghiệp vụ (trùng, không hợp lệ...) đã được báo bằng toast ở nơi gọi;
+        // chỉ console.error cho lỗi server/mạng để không bật overlay lỗi của Next.js.
+        const status = e?.response?.status;
+        if (status && status < 500) {
+          console.warn(`[API ${status}] ${method.toUpperCase()} ${url}:`, e?.response?.data?.message ?? e.message);
+        } else {
+          console.error(e);
+        }
+        throw e;
       } finally {
         setIsLoading(false);
       }

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CustomerDTO } from "@/types/OrderResponse";
 import { useCustomerManager } from "@/services/useCustomerManager";
 import { addToast } from "@heroui/toast";
-import { isValidVietnamesePhone } from "@/shared/utils/checkValidate";
+import { validateCustomerContact } from "@/shared/utils/customerContact";
 
 export function useCustomerSearch(
   onCustomerSelect: (customer: CustomerDTO | null) => void,
@@ -20,6 +20,7 @@ export function useCustomerSearch(
   const [newCustomer, setNewCustomer] = useState<Partial<CustomerDTO>>({
     name: "",
     phone: "",
+    zaloName: "",
   });
   const [isCreating, setIsCreating] = useState(false);
   const [phoneError, setPhoneError] = useState<string | null>(null);
@@ -57,31 +58,37 @@ export function useCustomerSearch(
 
   // Hàm tạo khách hàng mới
   const create = async () => {
-    if (!newCustomer.name || !newCustomer.phone) {
+    if (!newCustomer.name?.trim()) {
       addToast({
         title: "Thiếu thông tin",
-        description: "Nhập đầy đủ tên và số điện thoại.",
+        description: "Nhập tên khách hàng.",
         color: "warning",
       });
       return;
     }
 
-    if (!isValidVietnamesePhone(newCustomer.phone)) {
-      setPhoneError("Số điện thoại không hợp lệ");
+    // Khách có thể chỉ có Zalo, không có SĐT
+    const contactError = validateCustomerContact(newCustomer);
+    if (contactError) {
+      setPhoneError(contactError);
       return;
     }
 
     setIsCreating(true);
     try {
       const created = await createCustomer({
-        customerName: newCustomer.name,
-        phone: newCustomer.phone,
+        customerName: (newCustomer.name ?? "").trim(),
+        phone: newCustomer.phone?.trim() || undefined,
+        zaloName: newCustomer.zaloName?.trim() || undefined,
       });
       if (!created) throw new Error("Không thể tạo khách hàng");
       select({
         id: created.id,
-        name: created.customerName,
-        phone: created.phone,
+        // API trả CustomerDetailResponse (trường `name`), không phải `customerName`
+        name: created.name ?? created.customerName ?? (newCustomer.name ?? "").trim(),
+        phone: created.phone ?? "",
+        zaloName: created.zaloName,
+        zaloContact: created.zaloContact,
         vehicles: created.vehicles || [],
       });
       addToast({
@@ -105,7 +112,7 @@ export function useCustomerSearch(
     setSearchTerm("");
     setSearchResults([]);
     setTotalSearchResults(0);
-    setNewCustomer({ name: "", phone: "" });
+    setNewCustomer({ name: "", phone: "", zaloName: "" });
     setPhoneError(null);
   };
 

@@ -37,7 +37,8 @@ export default function EmployeeSelector({
   useEffect(() => {
     (async () => {
       try {
-        setEmployees(await getAllEmployees());
+        // Chỉ hiện nhân viên chưa nghỉ việc khi gán vào hoá đơn
+        setEmployees(await getAllEmployees("active"));
       } catch (e) {
         console.error("[EmployeeSelector] Error loading employees:", e);
       }

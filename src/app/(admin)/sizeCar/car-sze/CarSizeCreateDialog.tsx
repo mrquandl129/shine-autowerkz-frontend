@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 
 import { Select } from "antd";
 import { CreateCarSizeRequest } from "@/types/CarSize";
+import { addToast } from "@heroui/toast";
 
 //Dùng để hiển thị ở Select
 interface Brand {
@@ -26,13 +27,14 @@ interface CarSizeCreateDialogProps {
   open: boolean;
   onClose: () => void;
   brands: Brand[];
-  onSubmit: (data: CreateCarSizeRequest) => void;
+  onSubmit: (data: CreateCarSizeRequest) => Promise<void>;
 }
 
 const SIZE_OPTIONS = [
   { value: "S", label: "S" },
   { value: "M", label: "M" },
   { value: "L", label: "L" },
+  { value: "XL", label: "XL" },
 ];
 
 export function CarSizeCreateDialog({
@@ -47,6 +49,7 @@ export function CarSizeCreateDialog({
   const [size, setSize] = useState("");
   const [note, setNote] = useState("");
   const [isManualBrand, setIsManualBrand] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const reset = () => {
     setBrandCode(null);
@@ -62,12 +65,14 @@ export function CarSizeCreateDialog({
     onClose();
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!brandName.trim()) return;
     if (!modelName.trim()) return;
     if (!size) return;
 
-    onSubmit({
+    setSaving(true);
+    try {
+      await onSubmit({
       brandCode: brandCode,
       brandName: brandName.trim(),
       modelName: modelName.trim(),
@@ -75,7 +80,12 @@ export function CarSizeCreateDialog({
       note: note.trim(),
     });
 
-    handleClose();
+      handleClose();
+    } catch (error: any) {
+      addToast({ title: "Không thể thêm xe", description: error?.response?.data?.message ?? error.message, color: "danger" });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -186,7 +196,7 @@ export function CarSizeCreateDialog({
             Hủy
           </Button>
 
-          <Button onClick={handleSubmit}>Thêm mới</Button>
+          <Button onClick={handleSubmit} disabled={saving || !brandName.trim() || !modelName.trim() || !size}>Thêm mới</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

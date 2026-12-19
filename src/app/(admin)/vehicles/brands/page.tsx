@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Breadcrumb,
@@ -525,7 +525,7 @@ function ModelsTab() {
 }
 
 // ── Page ─────────────────────────────────────────────────────────────────────
-export default function VehicleBrandsPage() {
+function VehicleBrandsContent() {
   const searchParams = useSearchParams();
   const defaultTab = searchParams.get("tab") === "models" ? "models" : "brands";
 
@@ -575,4 +575,10 @@ export default function VehicleBrandsPage() {
       </div>
     </SidebarInset>
   );
+}
+
+export default function VehicleBrandsPage() {
+  return <Suspense fallback={<div className="p-6">Đang tải dữ liệu...</div>}>
+    <VehicleBrandsContent />
+  </Suspense>;
 }

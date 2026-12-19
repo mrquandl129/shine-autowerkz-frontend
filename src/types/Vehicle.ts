@@ -34,17 +34,15 @@ export interface VehiclePreviewStats {
   vehicleId: string;
   licensePlate: string;
   customer: { id: string; name: string; phone: string } | null;
-  invoiceCount: number;
-  serviceHistoryCount: number;
+  orderCount: number;
   totalSpending: number;
   lastVisitDate: string | null;
-  appointmentCount: number;
 }
 
 export interface MergePreviewResult {
   vehicles: VehiclePreviewStats[];
-  totalInvoices: number;
-  totalHistoryRecords: number;
+  totalOrders: number;
+  totalSpending: number;
 }
 
 export interface MergeVehicleRequest {
@@ -54,11 +52,12 @@ export interface MergeVehicleRequest {
 }
 
 export interface MergeVehicleResult {
-  invoicesMigrated: number;
-  appointmentsMigrated: number;
-  historyRecordsMigrated: number;
-  notesMigrated: number;
   logId: number;
+  primaryVehicleId: string;
+  archivedVehicleIds: string[];
+  archivedCustomerIds: string[];
+  ordersMigrated: number;
+  orderDetailsMigrated: number;
   primaryVehicle: VehicleDTO;
   primaryCustomer: CustomerDTO | null;
 }
@@ -70,10 +69,10 @@ export interface MergeLog {
   primaryCustomerName: string | null;
   primaryVehicleLicensePlate: string;
   duplicateCustomerName: string | null;
-  duplicateLicensePlate: string;
-  invoicesMigrated: number;
-  appointmentsMigrated: number;
-  historyRecordsMigrated: number;
+  duplicateVehicleLicensePlates: string;
+  ordersMigrated: number;
+  orderDetailsMigrated: number;
+  customersArchived: number;
   status: "SUCCESS" | "ROLLED_BACK";
 }
 
@@ -103,4 +102,71 @@ export interface AutoLinkResult {
   linked: number;
   skipped: number;
   conflicts: number;
+}
+
+// ── Quản lý xe (trang /vehicles) ─────────────────────────────────────────────
+export type VehicleLinkFilter = "all" | "linked" | "unlinked";
+
+export interface ManagedVehicle {
+  id: string;
+  licensePlate: string;
+  brandCode: string | null;
+  brandName: string | null;
+  modelCode: string | null;
+  modelName: string | null;
+  size: string | null;
+  imageUrl: string | null;
+  note: string | null;
+  customerId: string | null;
+  customerName: string | null;
+  customerPhone: string | null;
+  customerZaloName: string | null;
+  visitCount: number;
+  totalSpending: number;
+  firstVisitDate: string | null;
+  lastVisitDate: string | null;
+  /** Số hoá đơn của xe chưa gắn khách ("Khách lẻ") */
+  unassignedOrderCount: number;
+  createdAt: string | null;
+}
+
+export interface VehicleManagementPage {
+  page: {
+    content: ManagedVehicle[];
+    page: number;
+    size: number;
+    totalElements: number;
+    totalPages: number;
+  };
+  summary: { total: number; linked: number; unlinked: number };
+}
+
+export interface VehicleInfoUpdate {
+  brandCode?: string;
+  modelCode?: string;
+  imageUrl?: string;
+  note?: string;
+}
+
+// ── Thống kê hãng / dòng xe vào xưởng nhiều nhất ─────────────────────────────
+export interface VehicleVisitGroup {
+  code: string;
+  name: string;
+  brandName: string | null;
+  size: string | null;
+  /** Số lượt vào xưởng (mỗi hoá đơn có xe = 1 lượt) */
+  visits: number;
+  /** Số xe khác nhau */
+  vehicles: number;
+}
+
+export interface VehicleVisitStats {
+  dateFrom: string;
+  dateTo: string;
+  totalVisits: number;
+  totalVehicles: number;
+  unknownBrandVisits: number;
+  unknownModelVisits: number;
+  topBrands: VehicleVisitGroup[];
+  topModels: VehicleVisitGroup[];
 }

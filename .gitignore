@@ -12,6 +12,8 @@
 
 # testing
 /coverage
+/playwright-report/
+/test-results/
 
 # next.js
 /.next/
@@ -39,3 +41,14 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local environment files and secrets
+.env
+.env.*
+!.env.example
+# Logs and temporary files
+*.log
+*.tmp
+# Local editor and assistant state
+.claude/
+.DS_Store

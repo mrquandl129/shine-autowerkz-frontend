@@ -83,7 +83,7 @@ export function useProductImportManager() {
     setIsLoading(true);
     try {
       const response = await callApi("get", "products/import/history");
-      return response?.data ?? [];
+      return response ?? [];
     } finally {
       setIsLoading(false);
     }
@@ -93,7 +93,7 @@ export function useProductImportManager() {
     setIsLoading(true);
     try {
       const response = await callApi("get", `products/import/history/${id}`);
-      return response?.data ?? null;
+      return response ?? null;
     } finally {
       setIsLoading(false);
     }

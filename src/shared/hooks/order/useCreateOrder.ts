@@ -5,6 +5,7 @@ import type React from "react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { addToast } from "@heroui/toast";
+import { findMissingAdjustedPriceReason } from "@/shared/utils/checkValidate";
 import { useOrderManager } from "@/services/useOrderManager";
 import type {
   CustomerDTO,
@@ -16,6 +17,10 @@ import type {
 } from "@/types/OrderResponse";
 import type { Product } from "@/types/Product";
 import { calculateTotal } from "@/shared/utils/order/calculatePrice";
+import {
+  formatLocalDateTimeForApi,
+  getCurrentTime,
+} from "@/shared/utils/formatDate";
 
 // ============================================================================
 // TYPE DEFINITIONS
@@ -73,8 +78,8 @@ export function useCreateInvoice() {
   // =========================================================================
 
   const [formData, setFormData] = useState<Partial<MultiVehicleOrder>>({
-    date: new Date().toISOString().split("T")[0],
-    checkIn: new Date().toISOString().split("T")[1].substring(0, 5),
+    date: formatLocalDateTimeForApi().split("T")[0],
+    checkIn: getCurrentTime(),
     checkOut: "",
     tip: 0,
     paymentType: "Transfer",
@@ -330,7 +335,7 @@ export function useCreateInvoice() {
       }
     }
 
-    return null;
+    return findMissingAdjustedPriceReason(formData.orderDetails);
   };
 
   const createNewOrder = async (): Promise<string> => {
@@ -353,7 +358,7 @@ export function useCreateInvoice() {
       totalPrice: currentTotalPrice,
       date: formData.date
         ? `${formData.date}T00:00:00`
-        : new Date().toISOString(),
+        : formatLocalDateTimeForApi(),
       checkIn: formData.checkIn as string,
       checkOut: formData.checkOut as string,
       paymentType: formData.paymentType ?? "Transfer",

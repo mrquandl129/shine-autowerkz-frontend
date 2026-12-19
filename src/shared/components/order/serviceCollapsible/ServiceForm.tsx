@@ -76,6 +76,9 @@ export default function ServiceForm({
             const selectedServiceIds = orderDetail.service
               .filter((_, i) => i !== index)
               .map((s) => s.id);
+            const selectedServiceCodes = orderDetail.service
+              .filter((_, i) => i !== index)
+              .map(service => service.serviceCode.replace(/^SI_/, ""));
             return (
               <ServiceInfoBlock
                 key={index}
@@ -96,6 +99,7 @@ export default function ServiceForm({
                 canRemove={orderDetail.service.length > 1}
                 serviceIndex={index}
                 selectedServiceIds={selectedServiceIds}
+                selectedServiceCodes={selectedServiceCodes}
               />
             );
           })}
