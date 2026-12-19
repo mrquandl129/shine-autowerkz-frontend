@@ -18,8 +18,8 @@ export function useServiceManager() {
     setLoading(true);
     try {
       const response = await callApi("get", "service/search");
-      setServices(response?.data || []);
-      return response?.data || [];
+      setServices(response?.data ?? []);
+      return response?.data ?? [];
     } finally {
       setLoading(false);
     }
@@ -30,7 +30,7 @@ export function useServiceManager() {
     setLoading(true);
     try {
       const response = await callApi("get", "service-type/");
-      return response?.data || [];
+      return response?.data ?? [];
     } finally {
       setLoading(false);
     }
@@ -41,7 +41,9 @@ export function useServiceManager() {
     setLoading(true);
     try {
       const response = await callApi("get", "service/");
-      return response?.data || [];
+      // BE trả về field `code`; consumers (order form, appointments) đọc `serviceCode`.
+      const list: any[] = Array.isArray(response?.data) ? response.data : [];
+      return list.map((s) => ({ ...s, serviceCode: s.serviceCode ?? s.code ?? "" }));
     } finally {
       setLoading(false);
     }
@@ -54,7 +56,7 @@ export function useServiceManager() {
       try {
         const response = await callApi("post", "service/create", data);
         await getAllService(); // refresh list
-        return response?.data;
+        return response;
       } finally {
         setLoading(false);
       }
@@ -69,7 +71,7 @@ export function useServiceManager() {
       try {
         const response = await callApi("post", "service/update", data);
         await getAllService(); // refresh list
-        return response?.data;
+        return response;
       } finally {
         setLoading(false);
       }
@@ -87,7 +89,7 @@ export function useServiceManager() {
           `service/delete/${serviceCode}`
         );
         await getAllService();
-        return response?.data;
+        return response;
       } finally {
         setLoading(false);
       }

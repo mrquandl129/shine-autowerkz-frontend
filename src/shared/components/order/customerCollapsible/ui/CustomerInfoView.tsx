@@ -2,6 +2,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Edit } from "lucide-react";
 import { CustomerDTO } from "@/types/OrderResponse";
+import { contactLabel } from "@/shared/utils/customerContact";
 
 interface Props {
   customer: CustomerDTO;
@@ -25,7 +26,7 @@ export default function CustomerInfoView({ customer, onEdit }: Props) {
         </div>
         <div className="space-y-2">
           <Label>Số điện thoại</Label>
-          <div className="p-2 bg-gray-50 rounded-md">{customer.phone}</div>
+          <div className="p-2 bg-gray-50 rounded-md">{contactLabel(customer)}</div>
         </div>
       </div>
     </div>

@@ -7,6 +7,7 @@ import { Calendar, Clock } from "lucide-react";
 import { Input, DatePicker } from "antd";
 import "dayjs/locale/vi";
 import { useOrderInfo } from "@/shared/hooks/order/useTimeInfo";
+import { toTimeInputValue } from "@/shared/utils/formatDate";
 
 
 interface OrderInfoFormProps {
@@ -63,7 +64,7 @@ export default function TimeInfoForm({
               <Input
                 id="checkIn"
                 type="time"
-                value={checkIn}
+                value={toTimeInputValue(checkIn)}
                 onChange={(e) => setTime("checkIn", e.target.value)}
                 className="w-full"
               />
@@ -80,7 +81,7 @@ export default function TimeInfoForm({
               <Input
                 id="checkOut"
                 type="time"
-                value={checkOut}
+                value={toTimeInputValue(checkOut)}
                 onChange={(e) => setTime("checkOut", e.target.value)}
                 className="w-full"
               />

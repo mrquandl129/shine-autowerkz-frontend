@@ -5,6 +5,7 @@ import type React from "react";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { addToast } from "@heroui/react";
+import { findMissingAdjustedPriceReason } from "@/shared/utils/checkValidate";
 import { useOrderManager } from "@/services/useOrderManager";
 import type {
   OrderResponseDTO,
@@ -15,12 +16,15 @@ import type {
 } from "@/types/OrderResponse";
 import type { Product } from "@/types/Product";
 import { useCreateInvoice } from "./useCreateOrder";
-import { formatToLocalDateTime } from "@/shared/utils/formatDate";
+import { formatToLocalDateTime, toLocalTimeApiValue } from "@/shared/utils/formatDate";
 
 export function useEditInvoice(id: string | undefined) {
   const router = useRouter();
   const { getOrderById, updateOrder, cancelOrderById } = useOrderManager();
   const [isLoading, setIsLoading] = useState(true);
+  const [isCancelling, setIsCancelling] = useState(false);
+  // "not_found": hoá đơn không tồn tại hoặc đã bị huỷ (BE trả 404) → không cho sửa/huỷ
+  const [loadError, setLoadError] = useState<"not_found" | "error" | null>(null);
 
   const {
     formData,
@@ -81,8 +85,10 @@ export function useEditInvoice(id: string | undefined) {
   const loadOrderData = useCallback(async () => {
     if (!id) return;
     setIsLoading(true);
+    setLoadError(null);
     try {
       const orderData = await getOrderById(id);
+      if (!orderData) throw new Error("Order not found");
       if (!orderData.customer?.id) {
         handleCustomerChange(null);
       } else {
@@ -91,7 +97,14 @@ export function useEditInvoice(id: string | undefined) {
       handleVehicleChange(orderData.orderDetails?.[0]?.vehicle as VehicleDTO);
       if (orderData) setFormData(orderData);
     } catch (error) {
+      const status = (error as any)?.response?.status;
+      if (status === 404 || (error as Error)?.message === "Order not found") {
+        console.warn("Order not found or cancelled:", id);
+        setLoadError("not_found");
+        return;
+      }
       console.error("Error loading order:", error);
+      setLoadError("error");
       addToast({
         title: "Lỗi",
         description: "Không thể tải dữ liệu hóa đơn",
@@ -125,8 +138,8 @@ export function useEditInvoice(id: string | undefined) {
       code: raw?.code ?? "",
 
       date: formatToLocalDateTime(raw?.date ?? ""),
-      checkIn: raw?.checkIn ?? "",
-      checkOut: raw?.checkOut ?? "",
+      checkIn: toLocalTimeApiValue(raw?.checkIn) ?? "",
+      checkOut: toLocalTimeApiValue(raw?.checkOut) ?? "",
 
       // Nếu là enum, thay string bằng enum thật:
       // paymentType: (raw?.paymentType ?? PaymentType.CASH) as PaymentType,
@@ -136,9 +149,9 @@ export function useEditInvoice(id: string | undefined) {
 
       // số
       totalPrice: Number.isFinite(totalPrice) ? totalPrice : 0,
-      vat: typeof raw?.vat === "number" ? raw!.vat : 0,
-      tip: typeof raw?.tip === "number" ? raw!.tip : 0,
-      discount: typeof raw?.discount === "number" ? raw.discount : 0, // <-- added discount
+      vat: Number(raw?.vat ?? 0),
+      tip: Number(raw?.tip ?? 0),
+      discount: Number(raw?.discount ?? 0),
 
       // mảng
       orderDetails: safeDetails,
@@ -157,6 +170,11 @@ export function useEditInvoice(id: string | undefined) {
   const handleUpdateSubmit: React.FormEventHandler = async (e) => {
     e.preventDefault();
     if (!formData || !id) return;
+    const priceReasonError = findMissingAdjustedPriceReason(formData.orderDetails);
+    if (priceReasonError) {
+      addToast({ title: "Lỗi", description: priceReasonError, color: "danger" });
+      return;
+    }
     try {
       const updatedOrder = normalizeOrderForUpdate(
         formData,
@@ -171,17 +189,20 @@ export function useEditInvoice(id: string | undefined) {
       });
       router.push("/order/table");
     } catch (error) {
-      console.error("Error updating order:", error);
+      // 4xx là lỗi nghiệp vụ đã có thông báo từ BE → warn để không bật overlay lỗi của Next.js
+      console.warn("Error updating order:", (error as any)?.response?.data?.message ?? error);
       addToast({
         title: "Lỗi",
-        description: "Không thể cập nhật hóa đơn.",
+        description: (error as any)?.response?.data?.message || "Không thể cập nhật hóa đơn.",
         color: "danger",
       });
     }
   };
 
   const handleCancel = async () => {
-    if (!id) return;
+    // Chặn bấm lặp (lần 2 sẽ 404 vì hoá đơn đã huỷ) và không huỷ lại hoá đơn đã huỷ
+    if (!id || isCancelling || formData?.deleteFlag) return;
+    setIsCancelling(true);
     try {
       await cancelOrderById(id);
       addToast({
@@ -191,17 +212,34 @@ export function useEditInvoice(id: string | undefined) {
       });
       router.push("/order/table");
     } catch (error) {
-      console.error("Error canceling order:", error);
+      const status = (error as any)?.response?.status;
+      console.warn("Error canceling order:", (error as any)?.response?.data?.message ?? error);
+      if (status === 404) {
+        addToast({
+          title: "Hoá đơn đã được huỷ",
+          description: "Hoá đơn này đã được huỷ trước đó.",
+          color: "warning",
+        });
+        router.push("/order/table");
+        return;
+      }
       addToast({
         title: "Lỗi",
-        description: "Không thể hủy đơn hàng.",
+        description: (error as any)?.response?.data?.message || "Không thể hủy đơn hàng.",
         color: "danger",
       });
+    } finally {
+      setIsCancelling(false);
     }
   };
 
   const handlePayment = async () => {
     if (!formData || !id) return;
+    const priceReasonError = findMissingAdjustedPriceReason(formData.orderDetails);
+    if (priceReasonError) {
+      addToast({ title: "Lỗi", description: priceReasonError, color: "danger" });
+      return;
+    }
     try {
       const updatedOrder = normalizeOrderForUpdate(
         formData,
@@ -211,10 +249,11 @@ export function useEditInvoice(id: string | undefined) {
       await updateOrder(updatedOrder, id);
       router.push(`/order/${id}/payment`);
     } catch (error) {
-      console.error("Error updating order:", error);
+      // 4xx là lỗi nghiệp vụ đã có thông báo từ BE → warn để không bật overlay lỗi của Next.js
+      console.warn("Error updating order:", (error as any)?.response?.data?.message ?? error);
       addToast({
         title: "Lỗi",
-        description: "Không thể cập nhật hóa đơn.",
+        description: (error as any)?.response?.data?.message || "Không thể cập nhật hóa đơn.",
         color: "danger",
       });
     }
@@ -223,6 +262,8 @@ export function useEditInvoice(id: string | undefined) {
   return {
     isLoading,
     isNavigating,
+    isCancelling,
+    loadError,
     formData,
     selectedCustomer,
     currentTotalPrice,

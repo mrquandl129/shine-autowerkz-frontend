@@ -15,6 +15,7 @@ import {
 import { CustomerDTO, VehicleDTO } from "@/types/OrderResponse";
 import { ServiceItem } from "@/types/Service";
 import { OrderCreateRequest } from "@/types/OrderCreateRequest";
+import { formatLocalDateTimeForApi } from "@/shared/utils/formatDate";
 
 type Step = "vehicle" | "services";
 type PaymentMethod = "Cash" | "Transfer" | "Card" | "Unpaid";
@@ -56,7 +57,7 @@ const SIZE_PRICE_FIELDS: Array<{ key: keyof ServiceItem; size: string }> = [
   { key: "priceL",         size: "L"             },
   { key: "priceSEDAN",     size: "SEDAN"         },
   { key: "priceSUV",       size: "SUV"           },
-  { key: "priceOverSize",  size: "SUV Full Size" },
+  { key: "priceOverSize",  size: "XL"            },
 ];
 
 /** Chuyển ServiceItem[] (new-system) thành QuickServiceGroup[] */
@@ -127,14 +128,6 @@ function loadRecentServices(): string[] {
 
 function saveRecentServices(codes: string[]) {
   localStorage.setItem(RECENT_SERVICES_KEY, JSON.stringify(codes.slice(0, MAX_RECENT_SERVICES)));
-}
-
-function formatLocalTime(date: Date): string {
-  return date.toTimeString().slice(0, 8); // "HH:MM:SS"
-}
-
-function formatLocalDateTime(date: Date): string {
-  return date.toISOString().slice(0, 19); // "YYYY-MM-DDTHH:MM:SS"
 }
 
 export function useQuickInvoice() {
@@ -324,8 +317,8 @@ export function useQuickInvoice() {
       modelCode: vehicle.modelCode,
       imageUrl: vehicle.imageUrl || "",
       vehicleNote: "",
-      date: formatLocalDateTime(now),
-      checkInTime: formatLocalTime(now),
+      date: formatLocalDateTimeForApi(now),
+      checkInTime: formatLocalDateTimeForApi(now).split("T")[1],
       checkOutTime: null,
       paymentType: paymentMethod === "Unpaid" ? "" : paymentMethod,
       paymentStatus: "DONE",   // luôn "Đã thanh toán"
@@ -363,7 +356,7 @@ export function useQuickInvoice() {
     setCreating(true);
     try {
       const createRes = await callApi("post", "orders/create-order", request);
-      const orderId: string = createRes?.data;
+      const orderId: string = createRes?.data ?? createRes;
       if (!orderId) return null;
 
       // Analytics (best-effort)

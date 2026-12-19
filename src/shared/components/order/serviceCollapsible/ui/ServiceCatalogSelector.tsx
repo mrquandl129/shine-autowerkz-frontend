@@ -23,6 +23,7 @@ const { Option } = Select;
 interface Props {
   service: ServiceDTO;
   selectedServiceIds?: number[];
+  selectedServiceCodes?: string[];
   allServices: ServiceDTO[];
   serviceOptions: any[];
   catalogOptions: any[];
@@ -43,6 +44,7 @@ interface Props {
 export default function ServiceCatalogSelector({
   service,
   selectedServiceIds,
+  selectedServiceCodes,
   allServices,
   serviceOptions,
   catalogOptions,
@@ -91,6 +93,7 @@ export default function ServiceCatalogSelector({
             allServices={allServices}
             loadingServices={loadingServices}
             selectedServiceIds={selectedServiceIds ?? []}
+            selectedServiceCodes={selectedServiceCodes ?? []}
             onSelectService={onSelectService}
           />
         </div>

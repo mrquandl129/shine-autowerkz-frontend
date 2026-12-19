@@ -286,6 +286,7 @@ export default function ServiceCategoriesPage() {
               <Label htmlFor="code">Code *</Label>
               <Input
                 id="code"
+                disabled={Boolean(editTarget)}
                 placeholder="VD: WASHING"
                 value={form.code}
                 onChange={(e) =>
@@ -346,7 +347,7 @@ export default function ServiceCategoriesPage() {
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
             Bạn có chắc muốn xóa danh mục{" "}
-            <span className="font-semibold text-foreground">"{deleteTarget?.name}"</span>?
+            <span className="font-semibold text-foreground">&quot;{deleteTarget?.name}&quot;</span>?
             Hành động này không thể hoàn tác. Danh mục đang được dùng bởi dịch vụ sẽ không thể xóa.
           </p>
           <DialogFooter>

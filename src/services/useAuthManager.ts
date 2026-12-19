@@ -10,7 +10,7 @@ export function useAuthManager() {
   const login = useCallback(
     async (credentials: LoginRequest): Promise<LoginResponse> => {
       const response = await callApi("post", "auth/login", credentials);
-      // API wraps result in { success, message, data: { token, ... } }
+      // The backend response advice wraps successful responses in ApiResponse.
       return response.data;
     },
     [callApi]

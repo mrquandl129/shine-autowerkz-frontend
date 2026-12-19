@@ -7,37 +7,47 @@ import { mapFullOrderToRequest } from "@/utils/mapperCreateOrder";
 import { mapFullOrderToUpdateRequest } from "@/utils/mapperUpdateOrder";
 import { OrderResponseDTO } from "@/types/OrderResponse";
 
+export interface OrderPageQuery {
+  page: number; // 0-based
+  size: number;
+  search?: string;
+  dateFrom?: string; // YYYY-MM-DD
+  dateTo?: string; // YYYY-MM-DD
+  sort?: "payment" | "time" | null;
+}
+
+export interface OrderPage {
+  content: OrderResponseDTO[];
+  totalElements: number;
+  totalPages: number;
+}
+
 export function useOrderManager() {
   const { callApi, loading, setIsLoading } = useApiService();
   const router = useRouter();
 
-  const getAllOrders = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const response = await callApi("get", "orders/");
-      return response?.data;
-    } catch (error: any) {
-      throw error;
-    } finally {
-      setIsLoading(false);
-    }
-  }, [callApi, setIsLoading]);
+  // Fetch a single page; search, date range and sorting are applied server-side
+  // so the table never has to download every order.
+  const getOrdersPage = useCallback(
+    async (query: OrderPageQuery): Promise<OrderPage> => {
+      const params = new URLSearchParams({
+        page: String(Math.max(query.page, 0)),
+        size: String(query.size),
+      });
+      if (query.search?.trim()) params.set("search", query.search.trim());
+      if (query.dateFrom) params.set("dateFrom", query.dateFrom);
+      if (query.dateTo) params.set("dateTo", query.dateTo);
+      if (query.sort) params.set("sort", query.sort);
 
-  const getPagedOrders = useCallback(
-    async (page: number, size: number) => {
-      setIsLoading(true);
-      try {
-        const response = await callApi("get", "orders/", {
-          params: { page, size },
-        });
-        return response?.data;
-      } catch (error: any) {
-        throw error;
-      } finally {
-        setIsLoading(false);
-      }
+      const response = await callApi("get", `orders/?${params.toString()}`);
+      const page = response?.data;
+      return {
+        content: page?.content ?? [],
+        totalElements: page?.totalElements ?? 0,
+        totalPages: page?.totalPages ?? 0,
+      };
     },
-    [callApi, setIsLoading]
+    [callApi]
   );
 
   const getOrderById = useCallback(
@@ -48,7 +58,8 @@ export function useOrderManager() {
         const response = await callApi("get", `orders/${id}`);
         return response?.data;
       } catch (error: any) {
-        console.error("Lỗi khi gọi API getOrderById:", error);
+        // 404 = hoá đơn không tồn tại / đã huỷ: nơi gọi tự xử lý, không bật overlay lỗi
+        if (error?.response?.status !== 404) console.error("Lỗi khi gọi API getOrderById:", error);
         throw error;
       } finally {
         setIsLoading(false);
@@ -103,7 +114,7 @@ export function useOrderManager() {
       try {
         const requestBody = mapFullOrderToUpdateRequest(id, order);
         const response = await callApi("patch", "orders/update", requestBody);
-        return response?.data;
+        return response;
       } catch (error) {
         console.error("Lỗi cập nhật đơn hàng:", error);
         throw error;
@@ -122,7 +133,7 @@ export function useOrderManager() {
           orderIds,
           paymentStatus,
         });
-        return response?.data ?? 0;
+        return response ?? 0;
       } catch (error) {
         console.error("Lỗi cập nhật thanh toán hàng loạt:", error);
         throw error;
@@ -139,7 +150,7 @@ export function useOrderManager() {
       setIsLoading(true);
       try {
         const response = await callApi("patch", `orders/cancel/${id}`);
-        return response?.data;
+        return response;
       } catch (error) {
         console.error("Lỗi huỷ đơn hàng:", error);
         throw error;
@@ -151,8 +162,7 @@ export function useOrderManager() {
   );
 
   return {
-    getAllOrders,
-    getPagedOrders,
+    getOrdersPage,
     getOrderById,
     getOrderByCode,
     createOrder,

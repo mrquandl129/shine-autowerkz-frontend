@@ -79,10 +79,7 @@ export default function CarSizePage() {
   };
 
   const handleCreate = async (
-    form: Omit<
-      CreateCarSizeRequest,
-      "brandCode" | "brandName" | "modelName" | "size" | "note"
-    >,
+    form: CreateCarSizeRequest,
   ) => {
     try {
       setLoading(true);

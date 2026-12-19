@@ -37,6 +37,7 @@ import type {
   CustomerSortField,
   SortDirection,
 } from "@/types/Customer";
+import { contactLabel } from "@/shared/utils/customerContact";
 
 const currency = new Intl.NumberFormat("vi-VN", {
   style: "currency",
@@ -167,7 +168,7 @@ export function CustomerTable({
                 <CustomerAvatar name={c.name} avatarUrl={c.avatarUrl} />
               </TableCell>
               <TableCell className="font-medium text-foreground">{c.name}</TableCell>
-              <TableCell className="text-muted-foreground">{c.phone}</TableCell>
+              <TableCell className="text-muted-foreground">{contactLabel(c)}</TableCell>
               <TableCell>
                 {c.vehicleCount === 0 ? (
                   <span className="text-xs text-muted-foreground">Chưa có xe</span>

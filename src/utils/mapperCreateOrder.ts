@@ -1,5 +1,6 @@
 import { OrderCreateRequest } from "@/types/OrderCreateRequest";
 import { OrderResponseDTO } from "@/types/OrderResponse";
+import { toLocalTimeApiValue } from "@/shared/utils/formatDate";
 
 export function mapFullOrderToRequest(
   order: OrderResponseDTO
@@ -13,8 +14,8 @@ export function mapFullOrderToRequest(
     imageUrl: firstDetail?.vehicle?.imageUrl || "",
     vehicleNote: "",
     date: order.date || "",
-    checkInTime: order.checkIn || "",
-    checkOutTime: order.checkOut || null,  // null khi chưa điền — BE LocalTime accept null
+    checkInTime: toLocalTimeApiValue(order.checkIn) || "",
+    checkOutTime: toLocalTimeApiValue(order.checkOut),  // null khi chưa điền — BE LocalTime accept null
     paymentType: order.paymentType || "",
     paymentStatus: order.paymentStatus || "",
     tip: order.tip || 0,
@@ -41,7 +42,9 @@ export function mapFullOrderToRequest(
               serviceItemId: service.serviceCode?.startsWith?.("SI_")
                 ? service.serviceCode.substring(3)   // strip "SI_" prefix nếu serviceCode bị set sai
                 : service.serviceCode,               // thường là UUID string
-              adjustedPrice: service.serviceCatalog?.listedPrice ?? service.adjustedPrice ?? 0,
+              adjustedPrice: service.adjustedPriceFlag
+                ? service.adjustedPrice ?? service.serviceCatalog?.listedPrice ?? 0
+                : service.serviceCatalog?.listedPrice ?? 0,
               adjustedPriceFlag: true,
               adjustedPriceReason: service.adjustedPriceReason || "",
               quantity: service.quantity >= 1 ? service.quantity : 1,

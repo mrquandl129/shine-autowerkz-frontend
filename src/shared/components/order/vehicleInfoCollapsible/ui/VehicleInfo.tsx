@@ -146,7 +146,7 @@ export default function VehicleInfo({
                 }
               >
                 {modelOptions.map((model) => (
-                  <Option value={model.value} label={model.label}>
+                  <Option key={model.value} value={model.value} label={model.label}>
                     <div className="flex justify-between items-center">
                       <span>{model.label}</span>
                       <Badge variant="outline" className="ml-2 text-xs">

@@ -95,6 +95,7 @@ export function CarSizeDialog({
                 <SelectItem value="S">S</SelectItem>
                 <SelectItem value="M">M</SelectItem>
                 <SelectItem value="L">L</SelectItem>
+                <SelectItem value="XL">XL</SelectItem>
               </SelectContent>
             </Select>
           </div>

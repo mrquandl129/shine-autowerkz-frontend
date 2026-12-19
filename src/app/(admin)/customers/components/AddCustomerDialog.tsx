@@ -25,7 +25,7 @@ import {
 import { Loader2 } from "lucide-react";
 import LicensePlateInput from "@/shared/components/vehicle/LicensePlateInput";
 import { useCustomerService } from "@/services/useCustomerService";
-import { isValidVietnamesePhone } from "@/shared/utils/checkValidate";
+import { validateCustomerContact } from "@/shared/utils/customerContact";
 import { CUSTOMER_GENDER_LABELS, type CreateCustomerPayload, type CustomerDetail, type CustomerGender } from "@/types/Customer";
 import type { VehicleDTO } from "@/types/OrderResponse";
 
@@ -38,6 +38,8 @@ interface AddCustomerDialogProps {
 const EMPTY_FORM = {
   name: "",
   phone: "",
+  zaloName: "",
+  zaloContact: "",
   email: "",
   gender: "" as CustomerGender | "",
   birthday: "",
@@ -73,8 +75,8 @@ export function AddCustomerDialog({ open, onOpenChange, onCreated }: AddCustomer
   const validate = (): boolean => {
     const next: typeof errors = {};
     if (!form.name.trim()) next.name = "Tên khách hàng là bắt buộc";
-    if (!form.phone.trim()) next.phone = "Số điện thoại là bắt buộc";
-    else if (!isValidVietnamesePhone(form.phone)) next.phone = "Số điện thoại không hợp lệ";
+    const contactError = validateCustomerContact(form);
+    if (contactError) next.phone = contactError;
     if (includeVehicle) {
       if (!plate.trim()) next.vehicle = "Vui lòng nhập biển số xe";
       else if (plateBlocked) next.vehicle = "Biển số này đã thuộc về khách hàng khác";
@@ -89,7 +91,9 @@ export function AddCustomerDialog({ open, onOpenChange, onCreated }: AddCustomer
     try {
       const payload: CreateCustomerPayload = {
         name: form.name.trim(),
-        phone: form.phone.trim(),
+        phone: form.phone.trim() || undefined,
+        zaloName: form.zaloName.trim() || undefined,
+        zaloContact: form.zaloContact.trim() || undefined,
         email: form.email.trim() || undefined,
         gender: form.gender || undefined,
         birthday: form.birthday || undefined,
@@ -147,9 +151,7 @@ export function AddCustomerDialog({ open, onOpenChange, onCreated }: AddCustomer
               </div>
 
               <div className="space-y-1.5 col-span-2 sm:col-span-1">
-                <Label className="text-xs font-medium">
-                  Số điện thoại <span className="text-red-500">*</span>
-                </Label>
+                <Label className="text-xs font-medium">Số điện thoại</Label>
                 <Input
                   value={form.phone}
                   onChange={(e) => update("phone", e.target.value)}
@@ -158,6 +160,29 @@ export function AddCustomerDialog({ open, onOpenChange, onCreated }: AddCustomer
                 />
                 {errors.phone && <p className="text-xs text-red-600">{errors.phone}</p>}
               </div>
+
+              <div className="space-y-1.5 col-span-2 sm:col-span-1">
+                <Label className="text-xs font-medium">Tên Zalo</Label>
+                <Input
+                  value={form.zaloName}
+                  onChange={(e) => update("zaloName", e.target.value)}
+                  placeholder="Tên hiển thị trên Zalo"
+                />
+              </div>
+
+              <div className="space-y-1.5 col-span-2 sm:col-span-1">
+                <Label className="text-xs font-medium">Link / ID Zalo</Label>
+                <Input
+                  value={form.zaloContact}
+                  onChange={(e) => update("zaloContact", e.target.value)}
+                  placeholder="zalo.me/... hoặc SĐT Zalo"
+                />
+              </div>
+
+              <p className="col-span-2 -mt-1 text-xs text-muted-foreground">
+                Cần có <span className="font-medium">số điện thoại</span> hoặc{" "}
+                <span className="font-medium">thông tin Zalo</span> để liên hệ khách.
+              </p>
 
               <div className="space-y-1.5 col-span-2 sm:col-span-1">
                 <Label className="text-xs font-medium">Email</Label>

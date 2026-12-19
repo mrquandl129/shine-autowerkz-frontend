@@ -28,7 +28,8 @@ function toQueryString(params: object): string {
 }
 
 function raiseBadRequest(error: any): never {
-  if (error?.response?.status === 400 && error?.response?.data?.message) {
+  // Có message từ server (400 dữ liệu sai, 409 trùng SĐT...) → báo đúng nội dung cho người dùng
+  if (error?.response?.data?.message) {
     const customError = new Error(error.response.data.message);
     customError.name = "BadRequest";
     throw customError;

@@ -34,6 +34,7 @@ interface ServicePickerModalProps {
   allServices: ServiceDTO[];
   loadingServices: boolean;
   selectedServiceIds: number[];
+  selectedServiceCodes?: string[];
   onSelectService: (service: ServiceDTO) => void;
 }
 
@@ -43,6 +44,7 @@ export default function ServicePickerModal({
   allServices,
   loadingServices,
   selectedServiceIds,
+  selectedServiceCodes = [],
   onSelectService,
 }: ServicePickerModalProps) {
   const [activeTab, setActiveTab] = useState(TAB_ALL);
@@ -130,7 +132,8 @@ export default function ServicePickerModal({
 
   const handleSelect = useCallback(
     (service: ServiceDTO) => {
-      if (selectedServiceIds.includes(service.id)) return;
+      const code = (service.serviceCode ?? "").replace(/^SI_/, "");
+      if (selectedServiceCodes.includes(code) || (!selectedServiceCodes.length && selectedServiceIds.includes(service.id))) return;
       setRecentIds((prev) => {
         const next = [service.id, ...prev.filter((id) => id !== service.id)].slice(0, MAX_RECENT);
         localStorage.setItem(RECENT_KEY, JSON.stringify(next));
@@ -139,10 +142,11 @@ export default function ServicePickerModal({
       onSelectService(service);   // truyền nguyên object, không lookup lại bằng id
       onClose();
     },
-    [selectedServiceIds, onSelectService, onClose]
+    [selectedServiceIds, selectedServiceCodes, onSelectService, onClose]
   );
 
   const disabledSet = useMemo(() => new Set(selectedServiceIds), [selectedServiceIds]);
+  const selectedCodes = useMemo(() => new Set(selectedServiceCodes), [selectedServiceCodes]);
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
@@ -227,12 +231,14 @@ export default function ServicePickerModal({
           ) : (
             <div className="space-y-1">
               {displayedServices.map((service) => {
-                const isDisabled = disabledSet.has(service.id);
+                const isDisabled = selectedCodes.has((service.serviceCode ?? "").replace(/^SI_/, ""))
+                  || (!selectedCodes.size && disabledSet.has(service.id));
                 const isFav = favorites.includes(service.id);
                 return (
                   <div
                     key={service.serviceCode}
                     role="button"
+                    aria-disabled={isDisabled}
                     tabIndex={isDisabled ? -1 : 0}
                     onClick={() => handleSelect(service)}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleSelect(service); } }}

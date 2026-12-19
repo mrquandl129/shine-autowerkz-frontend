@@ -54,7 +54,7 @@ export default function ServicesPage() {
     setLoading(true);
     try {
       const [svcs, cats] = await Promise.all([
-        getServices(),
+        getServices({ active: false }),
         getCategories(),
       ]);
       setServices(svcs);
@@ -228,8 +228,13 @@ export default function ServicesPage() {
         {view === "categories" ? (
           /* ── Categories Grid View ── */
           <CategoryGrid
-            categories={categories}
+            categories={Array.from(new Set([
+              ...categories,
+              ...categoryTabs.filter(tab => tab.value !== ALL_TAB).map(tab => tab.value),
+              ...services.map(service => service.category),
+            ]))}
             services={services}
+            categoryLabels={Object.fromEntries(categoryTabs.map(tab => [tab.value, tab.label]))}
             onSelectCategory={handleSelectCategory}
           />
         ) : (

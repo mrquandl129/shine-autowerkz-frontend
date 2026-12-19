@@ -31,7 +31,8 @@ interface LicensePlateInputProps {
   value: string;
   onChange: (plate: string) => void;
   onBlur?: (plate: string) => void;
-  onVehicleLinked: (vehicleId: string, vehicle: VehicleDTO) => void;
+  /** Trả về false nếu liên kết thất bại để giữ lại khung cảnh báo. */
+  onVehicleLinked: (vehicleId: string, vehicle: VehicleDTO) => void | boolean | Promise<void | boolean>;
   onPlateConfirmed: (plate: string) => void;
   onTransferRequested: (vehicleId: string, vehicle: VehicleDTO) => void;
   onBlockChange?: (blocked: boolean) => void;
@@ -117,9 +118,21 @@ export default function LicensePlateInput({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedPlate, excludePlate]);
 
-  const handleLink = () => {
-    if (result?.vehicle) {
-      onVehicleLinked(result.vehicle.id, result.vehicle);
+  const [linking, setLinking] = useState(false);
+
+  const handleLink = async () => {
+    if (!result?.vehicle || linking) return;
+    setLinking(true);
+    try {
+      const ok = await onVehicleLinked(result.vehicle.id, result.vehicle);
+      if (ok !== false) {
+        // Đã liên kết: ẩn khung vàng để không bấm liên kết lần nữa
+        setStatus("available");
+        setResult(null);
+        onBlockChange?.(false);
+      }
+    } finally {
+      setLinking(false);
     }
   };
 
@@ -176,6 +189,7 @@ export default function LicensePlateInput({
             variant="outline"
             className="border-yellow-400 text-yellow-800 hover:bg-yellow-100"
             onClick={handleLink}
+            disabled={linking}
           >
             <Link2 className="h-4 w-4 mr-1" />
             Liên kết với xe này thay vì tạo mới
