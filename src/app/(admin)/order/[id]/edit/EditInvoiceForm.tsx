@@ -1,10 +1,19 @@
 "use client";
 
 import type React from "react";
+import Link from "next/link";
 import { useState } from "react";
 import { FileText, QrCode, Trash2, Plus } from "lucide-react";
 import { addToast } from "@heroui/toast";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { SidebarInset } from "@/components/ui/sidebar";
 import LoadingPage from "@/app/loading";
 import HeaderBreadcrumb from "@/shared/components/layout/Header";
@@ -24,6 +33,8 @@ export default function EditInvoiceContainer({ id }: Props) {
   const {
     isLoading,
     isNavigating,
+    isCancelling,
+    loadError,
     formData,
     selectedCustomer,
     currentTotalPrice,
@@ -45,6 +56,7 @@ export default function EditInvoiceContainer({ id }: Props) {
     handleCancel,
     handlePayment,
   } = useEditInvoice(id);
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
 
   const {
     products: allProducts,
@@ -78,6 +90,26 @@ export default function EditInvoiceContainer({ id }: Props) {
     }
     handleUpdateSubmit(e);
   };
+
+  if (loadError === "not_found") {
+    return (
+      <SidebarInset>
+        <HeaderBreadcrumb
+          title="Chỉnh sửa hóa đơn"
+          parents={[{ label: "Quản lý hóa đơn", href: "/order/table" }]}
+        />
+        <div className="flex flex-col items-center gap-4 p-10 text-center">
+          <p className="text-lg font-semibold">Hoá đơn không tồn tại hoặc đã bị huỷ</p>
+          <p className="text-sm text-muted-foreground">
+            Hoá đơn đã huỷ không thể chỉnh sửa hay huỷ lại.
+          </p>
+          <Button asChild variant="outline">
+            <Link href="/order/table">Về danh sách hoá đơn</Link>
+          </Button>
+        </div>
+      </SidebarInset>
+    );
+  }
 
   if (isLoading || isNavigating || !formData) return <LoadingPage />;
 
@@ -239,14 +271,46 @@ export default function EditInvoiceContainer({ id }: Props) {
                         </Button>
                       )}
                       <Button
-                        onClick={handleCancel}
+                        onClick={() => setConfirmCancelOpen(true)}
                         variant="destructive"
                         className="w-full"
                         type="button"
+                        disabled={!!formData.deleteFlag || isCancelling}
                       >
                         <Trash2 className="h-4 w-4 mr-2" />
-                        Hủy Đơn Hàng
+                        {formData.deleteFlag ? "Đơn Hàng Đã Hủy" : "Hủy Đơn Hàng"}
                       </Button>
+                      <Dialog open={confirmCancelOpen} onOpenChange={setConfirmCancelOpen}>
+                        <DialogContent>
+                          <DialogHeader>
+                            <DialogTitle>Huỷ hoá đơn này?</DialogTitle>
+                            <DialogDescription>
+                              Hoá đơn sẽ bị huỷ và không còn tính vào doanh thu; sản phẩm đã bán được hoàn lại tồn kho.
+                            </DialogDescription>
+                          </DialogHeader>
+                          <DialogFooter>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => setConfirmCancelOpen(false)}
+                              disabled={isCancelling}
+                            >
+                              Không huỷ
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              disabled={isCancelling}
+                              onClick={async () => {
+                                await handleCancel();
+                                setConfirmCancelOpen(false);
+                              }}
+                            >
+                              {isCancelling ? "Đang huỷ..." : "Huỷ hoá đơn"}
+                            </Button>
+                          </DialogFooter>
+                        </DialogContent>
+                      </Dialog>
                     </div>
                   </div>
                 </div>

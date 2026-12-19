@@ -58,7 +58,8 @@ export function useOrderManager() {
         const response = await callApi("get", `orders/${id}`);
         return response?.data;
       } catch (error: any) {
-        console.error("Lỗi khi gọi API getOrderById:", error);
+        // 404 = hoá đơn không tồn tại / đã huỷ: nơi gọi tự xử lý, không bật overlay lỗi
+        if (error?.response?.status !== 404) console.error("Lỗi khi gọi API getOrderById:", error);
         throw error;
       } finally {
         setIsLoading(false);
