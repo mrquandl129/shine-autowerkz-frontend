@@ -63,7 +63,29 @@ const isValidAdjustedPrice = (service: ServiceDTO): boolean => {
   );
 };
 
+/**
+ * Trả về thông báo lỗi nếu có dịch vụ bật giá ngoại lệ, đã đổi giá nhưng chưa ghi lý do.
+ */
+const findMissingAdjustedPriceReason = (
+  orderDetails: { service?: ServiceDTO[] }[] | undefined
+): string | null => {
+  for (let i = 0; i < (orderDetails?.length || 0); i++) {
+    const services = orderDetails![i].service || [];
+    for (let j = 0; j < services.length; j++) {
+      const s = services[j];
+      if (!s?.id || !s.adjustedPriceFlag) continue;
+      const listed = s.serviceCatalog?.listedPrice ?? 0;
+      const changed = (s.adjustedPrice ?? listed) !== listed;
+      if (changed && !s.adjustedPriceReason?.trim()) {
+        return `Xe #${i + 1}, Dịch vụ #${j + 1}: Vui lòng nhập lý do chỉnh sửa giá ngoại lệ`;
+      }
+    }
+  }
+  return null;
+};
+
 export {
+  findMissingAdjustedPriceReason,
   isValidVietnamesePhone,
   isValidLicensePlate,
   isValidAdjustedPrice,

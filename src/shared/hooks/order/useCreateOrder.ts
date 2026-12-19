@@ -5,6 +5,7 @@ import type React from "react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { addToast } from "@heroui/toast";
+import { findMissingAdjustedPriceReason } from "@/shared/utils/checkValidate";
 import { useOrderManager } from "@/services/useOrderManager";
 import type {
   CustomerDTO,
@@ -334,7 +335,7 @@ export function useCreateInvoice() {
       }
     }
 
-    return null;
+    return findMissingAdjustedPriceReason(formData.orderDetails);
   };
 
   const createNewOrder = async (): Promise<string> => {

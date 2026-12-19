@@ -5,6 +5,7 @@ import type React from "react";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { addToast } from "@heroui/react";
+import { findMissingAdjustedPriceReason } from "@/shared/utils/checkValidate";
 import { useOrderManager } from "@/services/useOrderManager";
 import type {
   OrderResponseDTO,
@@ -158,6 +159,11 @@ export function useEditInvoice(id: string | undefined) {
   const handleUpdateSubmit: React.FormEventHandler = async (e) => {
     e.preventDefault();
     if (!formData || !id) return;
+    const priceReasonError = findMissingAdjustedPriceReason(formData.orderDetails);
+    if (priceReasonError) {
+      addToast({ title: "Lỗi", description: priceReasonError, color: "danger" });
+      return;
+    }
     try {
       const updatedOrder = normalizeOrderForUpdate(
         formData,
@@ -172,10 +178,11 @@ export function useEditInvoice(id: string | undefined) {
       });
       router.push("/order/table");
     } catch (error) {
-      console.error("Error updating order:", error);
+      // 4xx là lỗi nghiệp vụ đã có thông báo từ BE → warn để không bật overlay lỗi của Next.js
+      console.warn("Error updating order:", (error as any)?.response?.data?.message ?? error);
       addToast({
         title: "Lỗi",
-        description: "Không thể cập nhật hóa đơn.",
+        description: (error as any)?.response?.data?.message || "Không thể cập nhật hóa đơn.",
         color: "danger",
       });
     }
@@ -203,6 +210,11 @@ export function useEditInvoice(id: string | undefined) {
 
   const handlePayment = async () => {
     if (!formData || !id) return;
+    const priceReasonError = findMissingAdjustedPriceReason(formData.orderDetails);
+    if (priceReasonError) {
+      addToast({ title: "Lỗi", description: priceReasonError, color: "danger" });
+      return;
+    }
     try {
       const updatedOrder = normalizeOrderForUpdate(
         formData,
@@ -212,10 +224,11 @@ export function useEditInvoice(id: string | undefined) {
       await updateOrder(updatedOrder, id);
       router.push(`/order/${id}/payment`);
     } catch (error) {
-      console.error("Error updating order:", error);
+      // 4xx là lỗi nghiệp vụ đã có thông báo từ BE → warn để không bật overlay lỗi của Next.js
+      console.warn("Error updating order:", (error as any)?.response?.data?.message ?? error);
       addToast({
         title: "Lỗi",
-        description: "Không thể cập nhật hóa đơn.",
+        description: (error as any)?.response?.data?.message || "Không thể cập nhật hóa đơn.",
         color: "danger",
       });
     }

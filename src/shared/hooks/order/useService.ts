@@ -309,26 +309,23 @@ export function useServiceManager(
     });
   }, []);
 
-  // Đặt giá ngoại lệ (kèm validate lý do)
+  // Đặt giá ngoại lệ. Luôn nhận giá mới (ô lý do nằm dưới ô giá nên người dùng nhập giá trước);
+  // nếu giá khác niêm yết mà chưa có lý do thì chỉ hiện nhắc nhở — lúc lưu hoá đơn mới chặn.
   const setAdjustedPrice = useCallback((price: number) => {
     setAdjustedPriceTouched(true);
 
     setService((prev) => {
       if (!prev) return prev;
 
-      const newPrice = Number.isFinite(price) ? price : 0;
+      const newPrice = Number.isFinite(price) && price >= 0 ? price : 0;
       const originalPrice = prev.serviceCatalog?.listedPrice ?? 0;
-      const priceChanged = newPrice !== originalPrice;
       const reason = prev.adjustedPriceReason?.trim() ?? "";
 
-      if (priceChanged && !reason) {
-        setPriceValidationError(
-          "Vui lòng nhập lý do thay đổi giá trước khi cập nhật giá mới"
-        );
-        return prev;
-      }
-
-      setPriceValidationError("");
+      setPriceValidationError(
+        newPrice !== originalPrice && !reason
+          ? "Vui lòng nhập lý do chỉnh sửa giá"
+          : ""
+      );
       return {
         ...prev,
         adjustedPrice: newPrice,
@@ -341,31 +338,17 @@ export function useServiceManager(
     setService((prev) => (prev ? { ...prev, quantity: safeQty } : prev));
   }, []);
 
-  // Đặt lý do điều chỉnh giá
+  // Đặt lý do điều chỉnh giá (không đụng tới giá đã nhập)
   const setAdjustedPriceReason = useCallback((reason: string) => {
-    const trimmed = reason.trim();
-
     setService((prev) => {
       if (!prev) return prev;
 
       const originalPrice = prev.serviceCatalog?.listedPrice ?? 0;
-      const currentAdjustedPrice = prev.adjustedPrice ?? 0;
-      const priceChanged = currentAdjustedPrice !== originalPrice;
+      const priceChanged = (prev.adjustedPrice ?? 0) !== originalPrice;
 
-      // Xoá hết lý do trong khi giá đang chênh -> reset giá về niêm yết
-      if (!trimmed && priceChanged) {
-        setPriceValidationError("");
-        return {
-          ...prev,
-          adjustedPrice: originalPrice,
-          adjustedPriceReason: "",
-        };
-      }
-
-      if (trimmed && priceChanged) {
-        setPriceValidationError("");
-      }
-
+      setPriceValidationError(
+        priceChanged && !reason.trim() ? "Vui lòng nhập lý do chỉnh sửa giá" : ""
+      );
       return {
         ...prev,
         adjustedPriceReason: reason,
