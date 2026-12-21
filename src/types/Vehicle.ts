@@ -3,7 +3,8 @@ import { CustomerDTO, VehicleDTO } from './OrderResponse';
 export interface PlateCheckResult {
   exists: boolean;
   vehicle?: VehicleDTO;
-  customer?: { id: string; name: string; phone: string } | null;
+  /** BE trả `customerName`; `name` giữ cho tương thích. */
+  customer?: { id: string; name?: string; customerName?: string; phone: string } | null;
   hasCustomer: boolean;
 }
 

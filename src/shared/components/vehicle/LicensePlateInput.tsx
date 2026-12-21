@@ -8,6 +8,7 @@ import {
   XCircle,
   Link2,
   ArrowRightLeft,
+  UserCheck,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,7 +26,7 @@ import { useDebounce } from "@/hooks/useDebounce";
 import type { VehicleDTO } from "@/types/OrderResponse";
 import type { PlateCheckResult } from "@/types/Vehicle";
 
-type CheckStatus = "idle" | "checking" | "available" | "unlinked" | "owned" | "error";
+type CheckStatus = "idle" | "checking" | "available" | "unlinked" | "owned" | "mine" | "error";
 
 interface LicensePlateInputProps {
   value: string;
@@ -44,7 +45,18 @@ interface LicensePlateInputProps {
   disabled?: boolean;
   /** External validation error (e.g. format), shown below the field. */
   error?: string | null;
+  /** Khách hàng đang chọn trên form — biển số của chính khách này không bị coi là trùng. */
+  currentCustomerId?: string;
+  /**
+   * Biển số đã thuộc về một khách hàng: dùng khách + xe đó cho form.
+   * Luôn gọi khi xe thuộc khách đang chọn. Khi `canAdoptOwner`, còn tự điền lúc form chưa
+   * chọn khách, và hiện nút chọn khi xe thuộc khách khác.
+   */
+  onUseOwner?: (plate: string, ownerId: string) => void;
+  canAdoptOwner?: boolean;
 }
+
+const ownerName = (c?: PlateCheckResult["customer"]) => c?.customerName ?? c?.name ?? "";
 
 const normalizePlate = (plate: string) => plate.replace(/\s/g, "").toUpperCase();
 
@@ -62,6 +74,9 @@ export default function LicensePlateInput({
   required,
   disabled,
   error,
+  currentCustomerId,
+  onUseOwner,
+  canAdoptOwner = false,
 }: LicensePlateInputProps) {
   const { checkPlate } = useVehicleService();
   const [status, setStatus] = useState<CheckStatus>("idle");
@@ -108,15 +123,24 @@ export default function LicensePlateInput({
         onBlockChange?.(false);
         onPlateConfirmed(trimmed);
       } else if (res.hasCustomer) {
-        setStatus("owned");
-        onBlockChange?.(true);
+        const ownerId = res.customer?.id ?? "";
+        const isCurrent = !!ownerId && ownerId === currentCustomerId;
+        if (isCurrent || (canAdoptOwner && ownerId && !currentCustomerId)) {
+          // Xe của khách đang chọn, hoặc form chưa có khách → điền luôn khách + xe
+          setStatus("mine");
+          onBlockChange?.(false);
+          onUseOwner?.(trimmed, ownerId);
+        } else {
+          setStatus("owned");
+          onBlockChange?.(true);
+        }
       } else {
         setStatus("unlinked");
         onBlockChange?.(false);
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedPlate, excludePlate]);
+  }, [debouncedPlate, excludePlate, currentCustomerId, canAdoptOwner]);
 
   const [linking, setLinking] = useState(false);
 
@@ -170,10 +194,18 @@ export default function LicensePlateInput({
             <AlertTriangle className="h-4 w-4 text-yellow-600" />
           )}
           {status === "owned" && <XCircle className="h-4 w-4 text-red-600" />}
+          {status === "mine" && <UserCheck className="h-4 w-4 text-green-600" />}
         </div>
       </div>
 
       {error && <p className="text-sm text-red-600">{error}</p>}
+
+      {status === "mine" && result?.customer && (
+        <p className="text-sm text-green-700">
+          Xe của khách hàng {ownerName(result.customer)}
+          {result.customer.phone ? ` (${result.customer.phone})` : ""} — đã điền thông tin khách và xe
+        </p>
+      )}
 
       {status === "unlinked" && result?.vehicle && (
         <div className="rounded-lg border border-yellow-300 bg-yellow-50 p-3 space-y-2">
@@ -200,24 +232,42 @@ export default function LicensePlateInput({
       {status === "owned" && result?.vehicle && (
         <div className="rounded-lg border border-red-300 bg-red-50 p-3 space-y-2">
           <p className="text-sm font-medium text-red-800">
-            Biển số này thuộc về {result.customer?.name}
+            Biển số này thuộc về {ownerName(result.customer)}
             {result.customer?.phone ? ` (${result.customer.phone})` : ""}
           </p>
           <p className="text-sm text-red-700">
             {result.vehicle.brandName} {result.vehicle.modelName}
           </p>
           <p className="text-xs text-red-600">
-            Không thể tạo xe trùng biển số. Nếu muốn gán xe này cho khách hàng khác, hãy chuyển quyền sở hữu.
+            {canAdoptOwner
+              ? "Chọn “Dùng khách hàng và xe này” để lập hoá đơn cho khách trên, hoặc chuyển quyền sở hữu xe sang khách đang chọn."
+              : "Không thể tạo xe trùng biển số. Nếu muốn gán xe này cho khách hàng khác, hãy chuyển quyền sở hữu."}
           </p>
-          <Button
-            type="button"
-            size="sm"
-            variant="destructive"
-            onClick={() => setConfirmTransferOpen(true)}
-          >
-            <ArrowRightLeft className="h-4 w-4 mr-1" />
-            Chuyển quyền sở hữu
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {canAdoptOwner && onUseOwner && result.customer?.id && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setStatus("mine");
+                  onBlockChange?.(false);
+                  onUseOwner(value.trim(), result.customer!.id);
+                }}
+              >
+                <UserCheck className="h-4 w-4 mr-1" />
+                Dùng khách hàng và xe này
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              variant="destructive"
+              onClick={() => setConfirmTransferOpen(true)}
+            >
+              <ArrowRightLeft className="h-4 w-4 mr-1" />
+              Chuyển quyền sở hữu
+            </Button>
+          </div>
         </div>
       )}
 
@@ -227,7 +277,7 @@ export default function LicensePlateInput({
             <DialogTitle>Xác nhận chuyển quyền sở hữu xe</DialogTitle>
             <DialogDescription>
               Xe biển số {result?.vehicle?.licensePlate} hiện thuộc về{" "}
-              {result?.customer?.name}. Hành động này sẽ chuyển quyền sở hữu xe
+              {ownerName(result?.customer)}. Hành động này sẽ chuyển quyền sở hữu xe
               sang khách hàng hiện tại. Bạn có chắc chắn muốn tiếp tục?
             </DialogDescription>
           </DialogHeader>

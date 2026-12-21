@@ -35,6 +35,9 @@ interface Props {
   onVehicleLinked: (vehicleId: string, vehicle: VehicleDTO) => void;
   onPlateConfirmed: (plate: string) => void;
   onTransferRequested: (vehicleId: string, vehicle: VehicleDTO) => void;
+  currentCustomerId?: string;
+  onUseOwner?: (plate: string, ownerId: string) => void;
+  canAdoptOwner?: boolean;
 }
 
 export default function VehicleInfo({
@@ -55,6 +58,9 @@ export default function VehicleInfo({
   onVehicleLinked,
   onPlateConfirmed,
   onTransferRequested,
+  currentCustomerId,
+  onUseOwner,
+  canAdoptOwner,
 }: Props) {
   return (
     <Card>
@@ -95,6 +101,9 @@ export default function VehicleInfo({
               onVehicleLinked={onVehicleLinked}
               onPlateConfirmed={onPlateConfirmed}
               onTransferRequested={onTransferRequested}
+              currentCustomerId={currentCustomerId}
+              onUseOwner={onUseOwner}
+              canAdoptOwner={canAdoptOwner}
               label="Biển số xe"
               required
             />
