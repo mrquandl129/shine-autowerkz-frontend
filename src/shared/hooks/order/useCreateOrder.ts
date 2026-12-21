@@ -19,6 +19,7 @@ import type { Product } from "@/types/Product";
 import { calculateTotal } from "@/shared/utils/order/calculatePrice";
 import {
   formatLocalDateTimeForApi,
+  formatToLocalDateTime,
   getCurrentTime,
 } from "@/shared/utils/formatDate";
 
@@ -357,7 +358,7 @@ export function useCreateInvoice() {
       tip: formData.tip ?? 0,
       totalPrice: currentTotalPrice,
       date: formData.date
-        ? `${formData.date}T00:00:00`
+        ? formatToLocalDateTime(formData.date)
         : formatLocalDateTimeForApi(),
       checkIn: formData.checkIn as string,
       checkOut: formData.checkOut as string,
