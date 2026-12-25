@@ -12,6 +12,7 @@ import OrderDetailDisplay from "@/shared/components/order/viewOrder/OrderDetailD
 import InformationPayment from "@/shared/components/order/viewOrder/InformationPayment";
 import CustomerInfoDisplay from "@/shared/components/order/viewOrder/CustomerInfo";
 import OrderInfoDisplay from "@/shared/components/order/viewOrder/OrderInfoDisplay";
+import InvoiceImageDialog from "@/shared/components/order/InvoiceImageDialog";
 import HeaderBreadcrumb from "@/shared/components/layout/Header";
 
 export default function InvoiceClientPage() {
@@ -21,6 +22,7 @@ export default function InvoiceClientPage() {
 
   const [loading, setLoading] = useState(true);
   const [isNavigating, setIsNavigating] = useState(false);
+  const [showImage, setShowImage] = useState(false);
   const [orderData, setOrderData] = useState<OrderResponseDTO | null>(null);
 
   useEffect(() => {
@@ -81,6 +83,8 @@ export default function InvoiceClientPage() {
         parents={[{ label: "Quản lý hóa đơn", href: "/order/table" }]}
       />
 
+      <InvoiceImageDialog orderId={showImage ? id : null} onClose={() => setShowImage(false)} />
+
       <div className="min-h-screen bg-gray-50 p-6">
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-8">
@@ -109,6 +113,7 @@ export default function InvoiceClientPage() {
                 orderData={orderData}
                 onNavigateToPayment={handleNavigateToPayment}
                 onNavigateToEdit={handleNavigate}
+                onExportImage={() => setShowImage(true)}
               />
               <OrderInfoDisplay
                 orderDate={orderData.date}

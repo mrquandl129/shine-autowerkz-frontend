@@ -408,8 +408,9 @@ export function useCreateInvoice() {
     if (e) e.preventDefault();
     setIsNavigating(true);
     try {
-      await createNewOrder();
-      router.push("/order/table");
+      const orderId = await createNewOrder();
+      // Về danh sách và mở sẵn ảnh hoá đơn để gửi khách
+      router.push(orderId ? `/order/table?image=${orderId}` : "/order/table");
     } catch {
       setIsNavigating(false);
     }
