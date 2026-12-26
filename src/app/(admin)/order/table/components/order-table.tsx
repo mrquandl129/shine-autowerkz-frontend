@@ -18,6 +18,7 @@ import {
   Clock,
   Edit,
   Eye,
+  ImageDown,
   MoreHorizontal,
   Phone,
   QrCode,
@@ -45,11 +46,26 @@ interface OrderTableProps {
   goToLastPage: () => void;
   goToPage: (page: number) => void;
   getPageNumbers: () => number[];
+  /** Mở ảnh hoá đơn để gửi khách */
+  onExportImage: (id: string) => void;
   // Bulk Payment
   selectedIds?: Set<string>;
   onToggleSelect?: (id: string) => void;
   onToggleSelectAll?: (data: OrderResponseDTO[]) => void;
 }
+
+const formatPlate = (plate: string) =>
+  plate.length >= 6 ? plate.replace(/^(\d{2}[A-Z])(\d+)$/, "$1-$2") : plate;
+
+/** Biển số của mọi xe trong hoá đơn, bỏ trống và trùng */
+const orderPlates = (record: OrderResponseDTO) => [
+  ...new Set(
+    (record.orderDetails ?? [])
+      .map((detail) => detail.vehicle?.licensePlate?.trim())
+      .filter((plate): plate is string => !!plate)
+      .map(formatPlate)
+  ),
+];
 
 const OrderTable: React.FC<OrderTableProps> = ({
   data,
@@ -64,6 +80,7 @@ const OrderTable: React.FC<OrderTableProps> = ({
   goToLastPage,
   goToPage,
   getPageNumbers,
+  onExportImage,
   selectedIds,
   onToggleSelect,
   onToggleSelectAll,
@@ -135,6 +152,12 @@ const OrderTable: React.FC<OrderTableProps> = ({
             icon: <QrCode className="h-4 w-4" />,
             label: "Thanh toán",
             onClick: () => router.push(`/order/${record.id}/payment`),
+          },
+          {
+            key: "image",
+            icon: <ImageDown className="h-4 w-4" />,
+            label: "Gửi ảnh hóa đơn",
+            onClick: () => onExportImage(record.id),
           },
         ]),
   ];
@@ -248,12 +271,8 @@ const OrderTable: React.FC<OrderTableProps> = ({
       key: "licensePlate",
       width: 140,
       render: (_, record) => {
-        const licensePlate =
-          record.orderDetails[0]?.vehicle.licensePlate || "Chưa có";
-        const formattedPlate =
-          licensePlate !== "Chưa có" && licensePlate.length >= 6
-            ? licensePlate.replace(/^(\d{2}[A-Z])(\d+)$/, "$1-$2")
-            : licensePlate;
+        const licensePlate = record.orderDetails[0]?.vehicle.licensePlate;
+        const formattedPlate = licensePlate ? formatPlate(licensePlate) : "Chưa có";
 
         return (
           <div className="inline-block bg-white border-2 border-black rounded-sm px-3 py-1.5 font-mono font-black text-black text-center shadow-md min-w-[110px] tracking-wider text-sm">
@@ -496,8 +515,9 @@ const OrderTable: React.FC<OrderTableProps> = ({
                   <div className="space-y-3">
                     <div className="flex justify-between items-start">
                       <div>
-                        <div className="font-mono font-bold text-base">
-                          {record.code}
+                        {/* Điện thoại: nhận diện hoá đơn bằng biển số, chưa có xe mới dùng mã */}
+                        <div className="font-mono font-bold text-lg">
+                          {orderPlates(record).join(", ") || record.code}
                         </div>
                         <div className="text-sm text-gray-600">
                           {formatDate(record.date)}
@@ -514,7 +534,26 @@ const OrderTable: React.FC<OrderTableProps> = ({
                         />
                       </Dropdown>
                     </div>
-                    {/* Thêm các thông tin khác cho mobile */}
+                    <div className="truncate text-sm font-medium">
+                      {record.customer?.name || "Khách lẻ"}
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-bold text-base text-green-600">
+                        {(record.totalPrice ?? 0).toLocaleString("vi-VN")}đ
+                      </span>
+                      <UIBadge
+                        variant="outline"
+                        className={`font-medium px-2 py-1 text-xs ${
+                          record.deleteFlag
+                            ? "bg-red-50 text-red-700 border-red-200"
+                            : getStatusPaymentColor(record.paymentStatus || "PENDING")
+                        }`}
+                      >
+                        {record.deleteFlag
+                          ? "Đã hủy"
+                          : getStatusPaymentLabel(record.paymentStatus || "PENDING")}
+                      </UIBadge>
+                    </div>
                   </div>
                 </div>
               ))

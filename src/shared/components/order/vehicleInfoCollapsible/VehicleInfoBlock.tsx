@@ -11,13 +11,21 @@ interface Props {
   customer?: CustomerDTO;
   /** Called whenever this vehicle's plate is blocked (belongs to another customer) or unblocked. */
   onBlockChange?: (blocked: boolean) => void;
+  /**
+   * Biển số đã thuộc về khách hàng `ownerId`: trả về khách đó (kèm danh sách xe)
+   * sau khi đã chọn làm khách của form, để khối này chọn đúng xe.
+   */
+  onOwnerFound?: (plate: string, ownerId: string) => Promise<CustomerDTO | null>;
 }
+
+const normalizePlate = (plate: string) => plate.replace(/[^a-z0-9]/gi, "").toUpperCase();
 
 export default function VehicleInfoSection({
   value,
   onChange,
   customer,
   onBlockChange,
+  onOwnerFound,
 }: Props) {
   const {
     vehicle,
@@ -69,6 +77,15 @@ export default function VehicleInfoSection({
     onBlockChangeRef.current?.(plateBlocked);
   }, [plateBlocked]);
 
+  const handleUseOwner = async (plate: string, ownerId: string) => {
+    const findIn = (c?: CustomerDTO | null) =>
+      c?.vehicles?.find((v) => normalizePlate(v.licensePlate) === normalizePlate(plate));
+    // Xe có sẵn trong danh sách của khách đang chọn → dùng luôn, không cần gọi API
+    let matched = customer?.id === ownerId ? findIn(customer) : undefined;
+    if (!matched && onOwnerFound) matched = findIn(await onOwnerFound(plate, ownerId));
+    if (matched && matched.id !== vehicle.id) selectExistingVehicle(matched);
+  };
+
   return (
     <VehicleInfo
       vehicle={vehicle}
@@ -92,6 +109,9 @@ export default function VehicleInfoSection({
       onVehicleLinked={handleVehicleLinked}
       onPlateConfirmed={handlePlateConfirmed}
       onTransferRequested={handleTransferRequested}
+      currentCustomerId={customer?.id || undefined}
+      onUseOwner={handleUseOwner}
+      canAdoptOwner={!!onOwnerFound}
     />
   );
 }

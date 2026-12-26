@@ -11,6 +11,7 @@ import LoadingPage from "../../../loading";
 import SearchTable from "./components/sreach";
 import BulkPaymentBar from "./components/BulkPaymentBar";
 import ConfirmBulkPaymentDialog from "./components/ConfirmBulkPaymentDialog";
+import InvoiceImageDialog from "@/shared/components/order/InvoiceImageDialog";
 import { useBulkPayment, DateFilterType, DateRange } from "@/shared/hooks/order/useBulkPayment";
 
 const SEARCH_DEBOUNCE_MS = 400;
@@ -58,6 +59,15 @@ export default function WashServiceTable() {
     "payment" | "time" | null
   >(null);
   const router = useRouter();
+  const [imageOrderId, setImageOrderId] = useState<string | null>(null);
+
+  // Vừa tạo hoá đơn xong (?image=<id>): mở ảnh một lần rồi bỏ tham số để tải lại trang không mở lại
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("image");
+    if (!id) return;
+    setImageOrderId(id);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
   const requestIdRef = useRef(0);
   const refreshRef = useRef<() => Promise<void>>(async () => {});
 
@@ -226,7 +236,10 @@ export default function WashServiceTable() {
           onCancel={bulkPayment.closeConfirm}
         />
 
+        <InvoiceImageDialog orderId={imageOrderId} onClose={() => setImageOrderId(null)} />
+
         <OrderTable
+          onExportImage={setImageOrderId}
           data={currentData}
           itemsPerPage={itemsPerPage}
           totalPages={totalPages}

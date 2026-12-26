@@ -1,7 +1,7 @@
 "use client";
 
 import type React from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FileText, QrCode, Plus, Trash2 } from "lucide-react";
 import { addToast } from "@heroui/toast";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,8 @@ import HeaderBreadcrumb from "@/shared/components/layout/Header";
 import CustomerInfoSection from "@/shared/components/order/customerCollapsible/CustomerInfoSection";
 import TimeInfoForm from "@/shared/components/order/timeInfoCollapsible/TimeInfoForm";
 import VehicleInfoSection from "@/shared/components/order/vehicleInfoCollapsible/VehicleInfoBlock";
-import { VehicleDTO } from "@/types/OrderResponse";
+import { CustomerDTO, VehicleDTO } from "@/types/OrderResponse";
+import { useCustomerManager } from "@/services/useCustomerManager";
 import ServiceForm from "@/shared/components/order/serviceCollapsible/ServiceForm";
 import ProductSection from "@/shared/components/order/productCollapsible/ProductSection";
 import InvoiceSummary from "@/shared/components/order/invoiceSummaryCollapsible/InvoiceSummary";
@@ -58,6 +59,46 @@ export default function CreateOrderForm() {
       else next.delete(index);
       return next;
     });
+  };
+
+  // Biển số đã có chủ → lấy khách (kèm xe khớp biển số); chọn làm khách của hoá đơn nếu khác khách hiện tại
+  const { getCustomersByPhoneOrPlate } = useCustomerManager();
+  const ownerLookupsRef = useRef(new Map<string, Promise<CustomerDTO | null>>());
+
+  const handleOwnerFound = (plate: string, ownerId: string): Promise<CustomerDTO | null> => {
+    const key = `${ownerId}|${plate.replace(/[^a-z0-9]/gi, "").toUpperCase()}`;
+    const pending = ownerLookupsRef.current.get(key);
+    if (pending) return pending;
+
+    const promise = (async () => {
+      try {
+        const found = await getCustomersByPhoneOrPlate(plate);
+        const owner = found.find((c) => c.id === ownerId) ?? null;
+        if (!owner) {
+          addToast({
+            title: "Không lấy được thông tin khách hàng",
+            description: "Vui lòng tìm khách hàng thủ công.",
+            color: "warning",
+          });
+          return null;
+        }
+        if (selectedCustomer?.id !== ownerId) {
+          handleCustomerChange(owner);
+          addToast({
+            title: "Đã điền thông tin khách hàng",
+            description: `${owner.name}${owner.phone ? ` (${owner.phone})` : ""}`,
+            color: "success",
+          });
+        }
+        return owner;
+      } catch {
+        return null;
+      } finally {
+        ownerLookupsRef.current.delete(key);
+      }
+    })();
+    ownerLookupsRef.current.set(key, promise);
+    return promise;
   };
 
   const handleGuardedSubmit = (e: React.FormEvent) => {
@@ -124,6 +165,7 @@ export default function CreateOrderForm() {
                       customer={selectedCustomer || undefined}
                       onChange={handleVehicleChangeAt(index)}
                       onBlockChange={handleVehicleBlockChange(index)}
+                      onOwnerFound={handleOwnerFound}
                     />
 
                     {/* Thông Dịch Vụ & Nhân Viên Thi Công */}

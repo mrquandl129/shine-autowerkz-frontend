@@ -16,8 +16,11 @@ export function useOrderInfo(
 
   const parsedDate = parseDateOnly(orderDate);
 
+  // Đổi ngày nhưng giữ nguyên giờ đã có (vd. "2026-12-18T09:30:00")
   const setDate = (d: Dayjs | null) => {
-    onOrderInfoChange("date", toISODateInput(d));
+    const day = toISODateInput(d);
+    const timePart = orderDate?.includes("T") ? orderDate.split("T")[1] : "";
+    onOrderInfoChange("date", day && timePart ? `${day}T${timePart}` : day);
   };
 
   const setTime = (field: "checkIn" | "checkOut", value: string) => {

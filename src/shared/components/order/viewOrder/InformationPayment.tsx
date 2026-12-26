@@ -3,7 +3,7 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { CreditCard, QrCode } from "lucide-react";
+import { CreditCard, ImageDown, QrCode } from "lucide-react";
 import { OrderResponseDTO } from "@/types/OrderResponse";
 import { tool } from "@/utils/tool";
 import {
@@ -16,12 +16,14 @@ interface InformationPaymentProps {
   orderData: OrderResponseDTO;
   onNavigateToPayment: () => void;
   onNavigateToEdit: () => void;
+  onExportImage: () => void;
 }
 
 export default function InformationPayment({
   orderData,
   onNavigateToPayment,
   onNavigateToEdit,
+  onExportImage,
 }: InformationPaymentProps) {
   const { getStatusPaymentColor, getStatusPaymentLabel } = tool();
 
@@ -124,6 +126,10 @@ export default function InformationPayment({
           >
             <QrCode className="h-4 w-4 mr-2" />
             Thanh Toán & In Hóa Đơn
+          </Button>
+          <Button type="button" variant="outline" className="w-full" onClick={onExportImage} disabled={orderData.deleteFlag}>
+            <ImageDown className="h-4 w-4 mr-2" />
+            Gửi Ảnh Hóa Đơn
           </Button>
           <Button
             type="button"

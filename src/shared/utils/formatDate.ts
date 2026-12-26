@@ -42,7 +42,11 @@ export const parseDateOnly = (dateString?: string): Dayjs | null => {
 export const toISODateInput = (d: Dayjs | null): string =>
   d ? d.format("YYYY-MM-DD") : "";
 
-/** Loại bỏ phần .000+timezone khỏi chuỗi ISO datetime */
+/**
+ * Chuẩn hoá về chuỗi java.time.LocalDateTime: bỏ phần .000+timezone,
+ * và thêm "T00:00:00" khi chỉ có ngày (date picker trả "YYYY-MM-DD").
+ */
 export const formatToLocalDateTime = (dateStr: string): string => {
-  return dateStr.replace(/\.\d{3}.+$/, ''); 
+  const value = dateStr.replace(/\.\d{3}.+$/, '');
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value;
 }
